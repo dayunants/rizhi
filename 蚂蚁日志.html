@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>蚂蚁日志</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --card: #ffffff;
+    --text: #111111;
+    --text-light: #666666;
+    --border: #e0e0e0;
+    --accent: #111111;
+    --accent-soft: #f5f5f5;
+    --danger: #c0392b;
+  }
+  [data-theme="orange"] {
+    --bg: #fff9f2; --card: #ffffff; --text: #3d2a14; --text-light: #8a7050;
+    --border: #f0dcc4; --accent: #e07b2a; --accent-soft: #fff1e0; --danger: #c0392b;
+  }
+  [data-theme="green"] {
+    --bg: #f4faf4; --card: #ffffff; --text: #1e3a1e; --text-light: #5f7a5f;
+    --border: #d3e8d3; --accent: #3a8f3a; --accent-soft: #eaf6ea; --danger: #c0392b;
+  }
+  [data-theme="blue"] {
+    --bg: #f3f8fd; --card: #ffffff; --text: #16324f; --text-light: #5c7a99;
+    --border: #d0e2f2; --accent: #2a6fb0; --accent-soft: #e6f1fb; --danger: #c0392b;
+  }
+  [data-theme="red"] {
+    --bg: #fdf5f5; --card: #ffffff; --text: #3d1414; --text-light: #8a5555;
+    --border: #f2d0d0; --accent: #b02a2a; --accent-soft: #fbe8e8; --danger: #c0392b;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+    line-height: 1.7;
+    padding: 1.5rem 1rem 4rem;
+    transition: background 0.3s, color 0.3s;
+    min-height: 100vh;
+  }
+
+  .wrap { max-width: 760px; margin: 0 auto; }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1.8rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid var(--border);
+  }
+
+  h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: 0.05em; }
+  h1 span { color: var(--accent); }
+
+  .theme-bar { display: flex; gap: 0.5rem; align-items: center; }
+
+  .theme-dot {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 2px solid var(--border); cursor: pointer;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+  .theme-dot:hover { transform: scale(1.15); }
+  .theme-dot.active { border-color: var(--accent); border-width: 3px; }
+  .dot-black { background: #111; }
+  .dot-orange { background: #e07b2a; }
+  .dot-green { background: #3a8f3a; }
+  .dot-blue { background: #2a6fb0; }
+  .dot-red { background: #b02a2a; }
+
+  .btn {
+    display: inline-block; background: var(--accent); color: #fff;
+    border: none; padding: 0.6rem 1.4rem; border-radius: 8px;
+    font-size: 0.95rem; font-weight: 600; cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s; font-family: inherit;
+  }
+  .btn:hover { opacity: 0.88; }
+  .btn:active { transform: scale(0.97); }
+
+  .btn-outline { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
+  .btn-sm { padding: 0.35rem 0.9rem; font-size: 0.85rem; }
+  .btn-danger { background: transparent; color: var(--danger); border: 1.5px solid var(--danger); }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.4rem 1.5rem; margin-bottom: 1.2rem;
+    transition: background 0.3s, border-color 0.3s;
+  }
+  .card h2 { font-size: 1.15rem; margin-bottom: 1rem; color: var(--accent); font-weight: 700; }
+
+  .nest-header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 1rem; flex-wrap: wrap;
+  }
+
+  .nest-title { font-size: 1.25rem; font-weight: 700; margin-bottom: 0.2rem; }
+  .nest-latin { font-style: italic; color: var(--text-light); font-size: 0.9rem; margin-bottom: 0.6rem; }
+
+  .nest-stats { display: flex; gap: 1.5rem; flex-wrap: wrap; font-size: 0.95rem; margin-top: 0.6rem; }
+  .stat { display: flex; align-items: baseline; gap: 0.35rem; }
+  .stat-num { font-size: 1.3rem; font-weight: 700; color: var(--accent); }
+  .stat-label { color: var(--text-light); font-size: 0.85rem; }
+
+  .nest-note {
+    margin-top: 0.9rem; padding: 0.7rem 0.9rem;
+    background: var(--accent-soft); border-radius: 8px;
+    font-size: 0.9rem; color: var(--text);
+    white-space: pre-wrap; word-break: break-word;
+  }
+
+  .log-list { margin-top: 1rem; border-top: 1px dashed var(--border); padding-top: 1rem; }
+  .log-item { padding: 0.7rem 0; border-bottom: 1px dashed var(--border); font-size: 0.9rem; }
+  .log-item:last-child { border-bottom: none; }
+  .log-time { color: var(--text-light); font-size: 0.8rem; margin-bottom: 0.25rem; }
+  .log-body { display: flex; gap: 1.2rem; flex-wrap: wrap; }
+  .log-body b { color: var(--accent); }
+  .log-note {
+    margin-top: 0.35rem; color: var(--text);
+    white-space: pre-wrap; word-break: break-word;
+  }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem 1rem; }
+  .form-grid .full { grid-column: 1 / -1; }
+
+  label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem; color: var(--text); }
+  label .opt { font-weight: 400; color: var(--text-light); font-size: 0.78rem; }
+
+  input[type="text"], input[type="number"], input[type="date"], textarea {
+    width: 100%; padding: 0.55rem 0.8rem;
+    border: 1.5px solid var(--border); border-radius: 8px;
+    background: var(--bg); color: var(--text);
+    font-family: inherit; font-size: 0.92rem;
+    transition: border-color 0.2s;
+  }
+  input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 70px; }
+
+  .char-count { text-align: right; font-size: 0.75rem; color: var(--text-light); margin-top: 0.2rem; }
+
+  .form-actions { margin-top: 1.2rem; display: flex; gap: 0.7rem; flex-wrap: wrap; }
+
+  .empty { text-align: center; padding: 3rem 1rem; color: var(--text-light); font-size: 0.95rem; }
+  .empty-icon { font-size: 2.5rem; margin-bottom: 0.8rem; }
+
+  .nest-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
+
+  /* ===== 饲养开始日期 / 饲养天数 ===== */
+  .nest-start-hint { margin-top: 0.5rem; font-size: 0.8rem; color: var(--text-light); }
+
+  .start-form {
+    margin-top: 0.9rem;
+    padding: 0.85rem 0.95rem;
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    background: var(--accent-soft);
+  }
+  .start-form-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+  .start-form-row input[type="date"] { width: auto; min-width: 170px; }
+
+  .hidden { display: none !important; }
+
+  .footer-note { text-align: center; font-size: 0.78rem; color: var(--text-light); margin-top: 2.5rem; }
+
+  /* ===== 折叠 ===== */
+  .nest-header.collapsible { cursor: pointer; user-select: none; }
+  .nest-header.collapsible::after {
+    content: "▼"; font-size: 0.7rem; color: var(--text-light);
+    margin-left: 0.5rem; transition: transform 0.2s;
+    flex-shrink: 0; align-self: center;
+  }
+  .card.collapsed .nest-header.collapsible::after { transform: rotate(-90deg); }
+  .card.collapsed .nest-stats,
+  .card.collapsed .nest-start-hint,
+  .card.collapsed .nest-note,
+  .card.collapsed .log-list,
+  .card.collapsed .nest-actions,
+  .card.collapsed .start-form,
+  .card.collapsed .log-form,
+  .card.collapsed .photo-section { display: none !important; }
+
+  /* ===== 照片 ===== */
+  .photo-section { margin-top: 1rem; border-top: 1px dashed var(--border); padding-top: 1rem; }
+
+  .photo-title {
+    font-size: 0.85rem; font-weight: 600; color: var(--text-light);
+    margin-bottom: 0.6rem;
+  }
+
+  .photo-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+    gap: 0.6rem;
+  }
+
+  .photo-thumb {
+    position: relative;
+    aspect-ratio: 1;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: var(--accent-soft);
+    cursor: pointer;
+  }
+
+  .photo-thumb img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+  }
+
+  .photo-thumb .photo-del {
+    position: absolute; top: 2px; right: 2px;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: rgba(0,0,0,0.6); color: #fff;
+    border: none; cursor: pointer; font-size: 12px;
+    line-height: 1; display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity 0.2s;
+  }
+  .photo-thumb:hover .photo-del { opacity: 1; }
+
+  .photo-add {
+    aspect-ratio: 1;
+    border: 1.5px dashed var(--border);
+    border-radius: 8px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 0.2rem;
+    cursor: pointer;
+    color: var(--text-light);
+    font-size: 0.75rem;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .photo-add:hover { border-color: var(--accent); color: var(--accent); }
+  .photo-add-icon { font-size: 1.4rem; }
+
+  .photo-input { display: none; }
+
+  .photo-hint {
+    margin-top: 0.6rem;
+    font-size: 0.72rem;
+    color: var(--text-light);
+    line-height: 1.6;
+    word-break: break-word;
+  }
+
+  /* 大图预览 */
+  .lightbox {
+    position: fixed; inset: 0; z-index: 999;
+    background: rgba(0,0,0,0.85);
+    display: flex; align-items: center; justify-content: center;
+    padding: 1.5rem;
+  }
+  .lightbox img {
+    max-width: 100%; max-height: 100%;
+    border-radius: 8px; object-fit: contain;
+  }
+  .lightbox-close {
+    position: absolute; top: 1rem; right: 1.2rem;
+    background: none; border: none; color: #fff;
+    font-size: 2rem; cursor: pointer; line-height: 1;
+  }
+
+  /* ===== 本地文件保存 ===== */
+  .local-box {
+    margin-bottom: 1rem;
+    padding: 0.9rem 1rem;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    background: var(--accent-soft);
+  }
+  .local-box-title { font-size: 0.9rem; font-weight: 600; margin-bottom: 0.35rem; }
+  .local-box-desc { font-size: 0.8rem; color: var(--text-light); line-height: 1.65; }
+  .local-status {
+    margin-top: 0.6rem;
+    font-size: 0.8rem;
+    color: var(--text-light);
+    line-height: 1.6;
+    word-break: break-all;
+  }
+  .local-status b { color: var(--accent); font-weight: 600; }
+  .local-error { color: var(--danger); }
+
+  /* ===== 内嵌小游戏 ===== */
+  .launch-row { display: flex; gap: 0.7rem; flex-wrap: wrap; }
+
+  .game-modal {
+    position: fixed; inset: 0; z-index: 2000;
+    display: flex; flex-direction: column;
+    background: #f4eee1;
+  }
+  .game-modal-bar {
+    flex: none;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 0.6rem; flex-wrap: wrap;
+    padding: 0.5rem 0.9rem;
+    background: var(--card);
+    border-bottom: 2px solid var(--border);
+  }
+  .game-modal-title { font-size: 0.95rem; font-weight: 700; color: var(--text); }
+  .game-modal-sub { font-size: 0.75rem; font-weight: 400; color: var(--text-light); margin-left: 0.45rem; }
+  .game-modal-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .game-frame { display: block; flex: 1; width: 100%; min-height: 0; border: none; background: #f4eee1; }
+
+  @media (max-width: 560px) {
+    .form-grid { grid-template-columns: 1fr; }
+    h1 { font-size: 1.25rem; }
+    .card { padding: 1.1rem 1rem; }
+    .photo-grid { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>🐜 蚂蚁<span>日志</span></h1>
+    <div class="theme-bar" id="themeBar">
+      <div class="theme-dot dot-black active" data-theme="black" title="黑白"></div>
+      <div class="theme-dot dot-orange" data-theme="orange" title="橙白"></div>
+      <div class="theme-dot dot-green" data-theme="green" title="绿白"></div>
+      <div class="theme-dot dot-blue" data-theme="blue" title="蓝白"></div>
+      <div class="theme-dot dot-red" data-theme="red" title="红白"></div>
+    </div>
+  </header>
+
+  <div id="newNestSection" class="launch-row">
+    <button class="btn" id="showNewNestBtn">＋ 创建一窝蚂蚁</button>
+    <button class="btn btn-outline" id="openGameBtn">🎮 蚂蚁小游戏</button>
+  </div>
+
+  <div class="card hidden" id="newNestForm">
+    <h2>创建新蚁巢</h2>
+    <div class="form-grid">
+      <div>
+        <label>物种 <span class="opt">必填</span></label>
+        <input type="text" id="species" placeholder="例如：巨首芭切叶蚁">
+      </div>
+      <div>
+        <label>拉丁学名 <span class="opt">选填</span></label>
+        <input type="text" id="latin" placeholder="例如：Atta cephalotes">
+      </div>
+      <div>
+        <label>昵称 <span class="opt">选填</span></label>
+        <input type="text" id="nickname" placeholder="例如：小芭">
+      </div>
+      <div>
+        <label>蚁后数量 <span class="opt">必填</span></label>
+        <input type="number" id="queenCount" min="0" value="1">
+      </div>
+      <div>
+        <label>工蚁数量 <span class="opt">必填</span></label>
+        <input type="number" id="workerCount" min="0" value="0">
+      </div>
+      <div>
+        <label>饲养开始日期 <span class="opt">选填，用于计算饲养天数</span></label>
+        <input type="date" id="nestStartDate">
+      </div>
+      <div class="full">
+        <label>备注 <span class="opt">选填，不超过200字</span></label>
+        <textarea id="nestNote" maxlength="200" placeholder="记录采集地、环境、状态等…"></textarea>
+        <div class="char-count"><span id="nestNoteCount">0</span>/200</div>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn" id="saveNestBtn">保存蚁巢</button>
+      <button class="btn btn-outline" id="cancelNestBtn">取消</button>
+    </div>
+  </div>
+
+  <div id="nestList"></div>
+
+  <div class="card" style="margin-top:1.5rem;">
+    <h2>数据管理</h2>
+    <p style="font-size:0.85rem;color:var(--text-light);margin-bottom:1rem;">
+      数据默认保存在本机浏览器中。换设备或清缓存前，建议先导出备份。
+    </p>
+
+    <div class="local-box">
+      <div class="local-box-title">💾 保存至本地文件</div>
+      <p class="local-box-desc">
+        选择一个本地 JSON 文件保存全部蚁巢、日志和照片。绑定后，每次新增、修改、删除都会自动写入该文件，避免清理浏览器缓存导致数据丢失。
+      </p>
+      <div class="form-actions" style="margin-top:0.8rem;">
+        <button class="btn btn-sm" id="saveLocalBtn">💾 保存至本地文件</button>
+        <button class="btn btn-outline btn-sm hidden" id="restoreLocalBtn">📂 恢复上次的本地文件</button>
+        <button class="btn btn-outline btn-sm hidden" id="unbindLocalBtn">断开本地文件</button>
+      </div>
+      <div class="local-status" id="localSaveStatus">未绑定本地文件</div>
+    </div>
+
+    <div class="form-actions">
+      <button class="btn btn-outline btn-sm" id="exportBtn">⬇ 导出数据</button>
+      <button class="btn btn-outline btn-sm" id="importBtn">⬆ 导入数据</button>
+      <input type="file" id="importFile" accept=".json" class="hidden">
+      <button class="btn btn-danger btn-sm" id="clearBtn">清空所有数据</button>
+    </div>
+  </div>
+
+  <div class="footer-note">数据自动保存在本机浏览器中 · 可绑定本地文件自动备份 · 清除浏览器数据会丢失日志</div>
+
+</div>
+
+<script id="gameSource" type="application/json">"\u003c!DOCTYPE html>\r\n\u003chtml lang=\"zh-CN\">\r\n\u003chead>\r\n\u003cmeta charset=\"UTF-8\">\r\n\u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\r\n\u003ctitle>蚁巢 · 津岛铺道蚁\u003c/title>\r\n\u003cstyle>\r\n  :root{\r\n    --paper:#f4eee1;\r\n    --paper-2:#fbf7ee;\r\n    --ink:#1d1a16;\r\n    --ink-soft:#5c554a;\r\n    --line:#cdc3ae;\r\n    --accent:#c2623c;\r\n    --amber:#cf9a3c;\r\n    --sage:#6f8560;\r\n    --shadow:3px 3px 0 rgba(29,26,22,.14);\r\n  }\r\n  *{box-sizing:border-box}\r\n  html,body{margin:0;padding:0}\r\n  body{\r\n    background:var(--paper);\r\n    color:var(--ink);\r\n    font-family:\"PingFang SC\",\"Hiragino Sans GB\",\"Microsoft YaHei\",system-ui,sans-serif;\r\n    min-height:100vh;\r\n    padding:18px 20px 28px;\r\n  }\r\n  .wrap{max-width:1180px;margin:0 auto}\r\n  header{\r\n    display:flex;align-items:flex-end;justify-content:space-between;gap:16px;\r\n    padding-bottom:12px;border-bottom:2px solid var(--ink);margin-bottom:16px;flex-wrap:wrap;\r\n  }\r\n  .brand{display:flex;align-items:center;gap:14px}\r\n  .brand h1{\r\n    margin:0;font-family:\"Songti SC\",\"Noto Serif SC\",\"STSong\",serif;\r\n    font-size:30px;letter-spacing:.12em;font-weight:700;line-height:1;\r\n  }\r\n  .brand .sub{font-size:11px;letter-spacing:.14em;color:var(--ink-soft);margin-top:6px}\r\n  .brand-mark{\r\n    width:44px;height:44px;border:2px solid var(--ink);border-radius:50%;\r\n    display:grid;place-items:center;background:#fff;\r\n  }\r\n  .brand-mark img{width:35px;transform:translateX(1px)}\r\n  .top-stats{display:flex;gap:8px;flex-wrap:wrap}\r\n  .stat{\r\n    background:var(--paper-2);border:1.5px solid var(--ink);border-radius:6px;\r\n    padding:6px 11px;min-width:82px;box-shadow:2px 2px 0 rgba(29,26,22,.1);\r\n  }\r\n  .stat .k{font-size:10px;color:var(--ink-soft);letter-spacing:.08em}\r\n  .stat .v{font-size:18px;font-weight:700;font-family:\"Songti SC\",serif;line-height:1.25}\r\n  .stat .v small{font-size:11px;font-weight:400;color:var(--ink-soft)}\r\n\r\n  .layout{display:grid;grid-template-columns:minmax(0,1fr) 296px;gap:16px;align-items:start}\r\n  .stage-card{\r\n    background:#fff;border:2px solid var(--ink);border-radius:8px;\r\n    box-shadow:var(--shadow);overflow:hidden;position:relative;\r\n  }\r\n  .stage-bar{\r\n    display:flex;align-items:center;justify-content:space-between;gap:10px;\r\n    padding:8px 12px;border-bottom:1.5px solid var(--ink);background:#eee6d5;\r\n    font-size:12px;flex-wrap:wrap;\r\n  }\r\n  .stage-bar .hint{color:var(--ink-soft)}\r\n  .stage-bar .hint b{color:var(--ink)}\r\n  .ctrl-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}\r\n  .mini-btn{\r\n    border:1.5px solid var(--ink);background:var(--paper-2);color:var(--ink);\r\n    border-radius:5px;padding:4px 9px;font-size:11px;cursor:pointer;font-family:inherit;\r\n    transition:transform .08s,background .12s;\r\n  }\r\n  .mini-btn:hover{background:#fff}\r\n  .mini-btn:active{transform:translate(1px,1px)}\r\n  .mini-btn.on{background:var(--ink);color:var(--paper-2)}\r\n  #stage{display:block;width:100%;height:auto;background:#fff;touch-action:manipulation}\r\n  .save-status{font-size:10px;color:var(--ink-soft);padding:0 4px}\r\n  .speed-badge{\r\n    display:inline-block;border:1.5px solid var(--ink);border-radius:5px;\r\n    padding:4px 9px;font-size:11px;background:#e7dfd0;color:var(--ink);\r\n    cursor:default;opacity:.85;\r\n  }\r\n  .file-note{font-size:11px;color:var(--ink-soft);line-height:1.6;margin:0 0 9px}\r\n  .file-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}\r\n  .file-btns .mini-btn{padding:7px 6px;font-size:11px}\r\n\r\n  .side{display:flex;flex-direction:column;gap:12px}\r\n  .panel{\r\n    background:var(--paper-2);border:2px solid var(--ink);border-radius:8px;\r\n    box-shadow:var(--shadow);padding:12px;\r\n  }\r\n  .panel-title{\r\n    font-size:11px;letter-spacing:.16em;color:var(--ink-soft);\r\n    border-bottom:1px dashed var(--line);padding-bottom:7px;margin-bottom:10px;\r\n    display:flex;justify-content:space-between;align-items:center;\r\n  }\r\n  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:11px}\r\n  .tab{\r\n    border:1.5px solid var(--ink);border-radius:6px;background:transparent;\r\n    padding:8px 6px;cursor:pointer;font-family:inherit;color:var(--ink);\r\n    text-align:center;transition:background .12s;\r\n  }\r\n  .tab:hover{background:#f1e8d6}\r\n  .tab.active{background:var(--ink);color:var(--paper-2)}\r\n  .tab .tag{font-size:10px;letter-spacing:.14em;opacity:.72;display:block}\r\n  .tab .name{font-size:14px;font-weight:700;font-family:\"Songti SC\",serif;letter-spacing:.06em}\r\n  .unit-card{display:flex;gap:10px;align-items:center;padding:8px 0 10px;border-bottom:1px dashed var(--line)}\r\n  .unit-card img{height:44px;object-fit:contain;flex:none}\r\n  .unit-info .n{font-size:14px;font-weight:700;font-family:\"Songti SC\",serif}\r\n  .unit-info .d{font-size:11px;color:var(--ink-soft);line-height:1.5;margin-top:2px}\r\n  .meter{margin:11px 0 8px}\r\n  .meter-head{display:flex;justify-content:space-between;font-size:11px;margin-bottom:5px;color:var(--ink-soft)}\r\n  .meter-head b{color:var(--ink);font-size:12px}\r\n  .meter-track{height:10px;border:1.5px solid var(--ink);border-radius:99px;background:#e7dfd0;overflow:hidden}\r\n  .meter-fill{height:100%;width:0;background:var(--amber);transition:width .25s ease}\r\n  .meter-fill.store{background:var(--sage)}\r\n  .primary-btn{\r\n    width:100%;border:2px solid var(--ink);border-radius:6px;background:var(--ink);\r\n    color:var(--paper-2);padding:10px 12px;font-size:14px;font-weight:700;\r\n    font-family:\"Songti SC\",serif;letter-spacing:.1em;cursor:pointer;\r\n    box-shadow:2px 2px 0 rgba(29,26,22,.2);transition:transform .08s,background .12s;\r\n  }\r\n  .primary-btn:hover:not(:disabled){background:#38322a}\r\n  .primary-btn:active:not(:disabled){transform:translate(1px,1px)}\r\n  .primary-btn:disabled{background:#c8c0b1;color:#726a5d;cursor:not-allowed;box-shadow:none}\r\n  .cost{font-size:11px;color:var(--ink-soft);text-align:center;margin-top:7px;line-height:1.5}\r\n  .toggle-row{display:flex;align-items:center;justify-content:space-between;margin-top:10px;padding-top:9px;border-top:1px dashed var(--line);font-size:12px}\r\n  .switch{position:relative;width:40px;height:22px;border:1.5px solid var(--ink);border-radius:99px;background:#e3dac8;cursor:pointer}\r\n  .switch::after{content:\"\";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:var(--ink);transition:left .15s}\r\n  .switch.on{background:var(--sage)}\r\n  .switch.on::after{left:20px}\r\n  .legend{display:flex;flex-direction:column;gap:7px}\r\n  .legend-row{display:flex;align-items:center;gap:9px;font-size:11px;color:var(--ink-soft)}\r\n  .legend-row img{width:52px;height:30px;object-fit:contain;flex:none}\r\n  .legend-row b{color:var(--ink);font-size:12px}\r\n  .bio{font-size:11px;color:var(--ink-soft);line-height:1.7}\r\n  .bio b{color:var(--ink)}\r\n  .bio table{width:100%;border-collapse:collapse;margin-top:6px;font-size:11px}\r\n  .bio td{border-bottom:1px dotted var(--line);padding:3px 0}\r\n  .bio td:last-child{text-align:right;color:var(--ink);font-weight:600}\r\n  .log{font-size:11px;color:var(--ink-soft);line-height:1.65;max-height:96px;overflow:auto;padding-right:2px}\r\n  .log div{border-bottom:1px dotted var(--line);padding:3px 0}\r\n  .log div:last-child{border:0}\r\n  .foot{text-align:center;font-size:11px;color:var(--ink-soft);margin-top:14px;letter-spacing:.04em}\r\n\r\n  /* 开局选择倍速弹层 */\r\n  .overlay{\r\n    position:fixed;inset:0;z-index:50;display:grid;place-items:center;\r\n    background:rgba(29,26,22,.42);padding:20px;\r\n  }\r\n  .overlay.hidden{display:none}\r\n  .modal{\r\n    width:min(560px,100%);background:var(--paper-2);border:2px solid var(--ink);\r\n    border-radius:10px;box-shadow:6px 6px 0 rgba(29,26,22,.22);padding:24px 26px;\r\n    text-align:center;max-height:92vh;overflow:auto;\r\n  }\r\n  .modal-mark{\r\n    width:60px;height:60px;margin:0 auto 10px;border:2px solid var(--ink);\r\n    border-radius:50%;background:#fff;display:grid;place-items:center;\r\n  }\r\n  .modal-mark img{width:48px;transform:translateX(1px)}\r\n  .modal h2{\r\n    margin:0;font-family:\"Songti SC\",serif;font-size:26px;letter-spacing:.14em;\r\n  }\r\n  .modal-sub{font-size:11px;color:var(--ink-soft);margin:6px 0 18px;letter-spacing:.06em}\r\n  .modal-label{\r\n    font-size:12px;font-weight:600;text-align:left;margin:0 0 8px;\r\n    border-top:1px dashed var(--line);padding-top:14px;\r\n  }\r\n  .speed-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:18px}\r\n  .speed-card{\r\n    border:1.5px solid var(--ink);border-radius:6px;background:#fff;\r\n    padding:9px 8px;cursor:pointer;text-align:left;transition:background .12s,transform .08s;\r\n    font-family:inherit;color:var(--ink);\r\n  }\r\n  .speed-card:hover{background:#f1e8d6}\r\n  .speed-card.active{background:var(--ink);color:var(--paper-2)}\r\n  .speed-card .s-name{font-size:14px;font-weight:700;font-family:\"Songti SC\",serif;display:block}\r\n  .speed-card .s-eq{font-size:10px;opacity:.78;display:block;margin-top:2px}\r\n  .speed-card .s-cycle{font-size:10px;opacity:.68;display:block;margin-top:3px}\r\n  .modal-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}\r\n  .secondary-btn{\r\n    border:2px solid var(--ink);border-radius:6px;background:var(--paper-2);color:var(--ink);\r\n    padding:10px 12px;font-size:14px;font-weight:700;font-family:\"Songti SC\",serif;\r\n    letter-spacing:.08em;cursor:pointer;box-shadow:2px 2px 0 rgba(29,26,22,.2);\r\n  }\r\n  .secondary-btn:hover{background:#f1e8d6}\r\n  .modal-note{font-size:10px;color:var(--ink-soft);margin:14px 0 0}\r\n  @media(max-width:900px){\r\n    .layout{grid-template-columns:1fr}\r\n    .side{display:grid;grid-template-columns:1fr 1fr}\r\n    .side .panel:first-child{grid-column:1/-1}\r\n  }\r\n\u003c/style>\r\n\u003c/head>\r\n\u003cbody>\r\n\u003cdiv class=\"wrap\">\r\n  \u003cheader>\r\n    \u003cdiv class=\"brand\">\r\n      \u003cdiv class=\"brand-mark\">\u003cimg src=\"data:image/png;base64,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\" alt=\"蚁后\">\u003c/div>\r\n      \u003cdiv>\r\n        \u003ch1>蚁巢\u003c/h1>\r\n        \u003cdiv class=\"sub\">津岛铺道蚁 Tetramorium tsushimae · 现实发育历期\u003c/div>\r\n      \u003c/div>\r\n    \u003c/div>\r\n    \u003cdiv class=\"top-stats\">\r\n      \u003cdiv class=\"stat\">\u003cdiv class=\"k\">第 N 天\u003c/div>\u003cdiv class=\"v\" id=\"stDay\">0\u003c/div>\u003c/div>\r\n      \u003cdiv class=\"stat\">\u003cdiv class=\"k\">工蚁 P1\u003c/div>\u003cdiv class=\"v\" id=\"stWorkers\">0\u003c/div>\u003c/div>\r\n      \u003cdiv class=\"stat\">\u003cdiv class=\"k\">蚁后 P2\u003c/div>\u003cdiv class=\"v\" id=\"stQueen\">1\u003c/div>\u003c/div>\r\n      \u003cdiv class=\"stat\">\u003cdiv class=\"k\">卵 / 幼 / 蛹\u003c/div>\u003cdiv class=\"v\" id=\"stBrood\">0 / 0 / 0\u003c/div>\u003c/div>\r\n      \u003cdiv class=\"stat\">\u003cdiv class=\"k\">蚁后储备\u003c/div>\u003cdiv class=\"v\" id=\"stReserve\">100\u003csmall>%\u003c/small>\u003c/div>\u003c/div>\r\n    \u003c/div>\r\n  \u003c/header>\r\n\r\n  \u003cdiv class=\"layout\">\r\n    \u003cdiv class=\"stage-card\">\r\n      \u003cdiv class=\"stage-bar\">\r\n        \u003cspan class=\"hint\" id=\"hintText\">\u003cb>第 0 天\u003c/b> · 26–28°C · 点击空白处投放食物，点击蚁后产卵\u003c/span>\r\n        \u003cdiv class=\"ctrl-group\">\r\n          \u003cbutton class=\"mini-btn\" id=\"btnPause\">暂停\u003c/button>\r\n          \u003cspan class=\"speed-badge\" id=\"btnSpeed\" title=\"开局选定后本局不可更改\">1× 实时\u003c/span>\r\n          \u003cbutton class=\"mini-btn\" id=\"btnSave\">存档\u003c/button>\r\n          \u003cbutton class=\"mini-btn\" id=\"btnLoad\">读档\u003c/button>\r\n          \u003cbutton class=\"mini-btn\" id=\"btnSound\">音效:关\u003c/button>\r\n          \u003cbutton class=\"mini-btn\" id=\"btnReset\">新巢\u003c/button>\r\n          \u003cspan class=\"save-status\" id=\"saveStatus\">\u003c/span>\r\n        \u003c/div>\r\n      \u003c/div>\r\n      \u003ccanvas id=\"stage\" width=\"960\" height=\"540\">\u003c/canvas>\r\n    \u003c/div>\r\n\r\n    \u003cdiv class=\"side\">\r\n      \u003cdiv class=\"panel\">\r\n        \u003cdiv class=\"panel-title\">\u003cspan>角色切换\u003c/span>\u003cspan>P1 / P2\u003c/span>\u003c/div>\r\n        \u003cdiv class=\"tabs\">\r\n          \u003cbutton class=\"tab\" id=\"tabP1\">\u003cspan class=\"tag\">PLAYER 1\u003c/span>\u003cspan class=\"name\">工蚁\u003c/span>\u003c/button>\r\n          \u003cbutton class=\"tab active\" id=\"tabP2\">\u003cspan class=\"tag\">PLAYER 2\u003c/span>\u003cspan class=\"name\">蚁后\u003c/span>\u003c/button>\r\n        \u003c/div>\r\n        \u003cdiv class=\"unit-card\">\r\n          \u003cimg id=\"unitImg\" src=\"data:image/png;base64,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\" alt=\"\">\r\n          \u003cdiv class=\"unit-info\">\r\n            \u003cdiv class=\"n\" id=\"unitName\">P2 · 蚁后\u003c/div>\r\n            \u003cdiv class=\"d\" id=\"unitDesc\">交尾后独自闭巢，靠身体储备产卵并育出首批工蚁；工蚁羽化后由它们觅食反哺。\u003c/div>\r\n          \u003c/div>\r\n        \u003c/div>\r\n        \u003cdiv class=\"meter\">\r\n          \u003cdiv class=\"meter-head\">\u003cspan>蚁后身体储备\u003c/span>\u003cb id=\"m1Val\">100%\u003c/b>\u003c/div>\r\n          \u003cdiv class=\"meter-track\">\u003cdiv class=\"meter-fill\" id=\"m1Fill\">\u003c/div>\u003c/div>\r\n        \u003c/div>\r\n        \u003cdiv class=\"meter\">\r\n          \u003cdiv class=\"meter-head\">\u003cspan id=\"m2Label\">育幼区 (卵 / 幼 / 蛹)\u003c/span>\u003cb id=\"m2Val\">0 / 0 / 0\u003c/b>\u003c/div>\r\n          \u003cdiv class=\"meter-track\">\u003cdiv class=\"meter-fill store\" id=\"m2Fill\">\u003c/div>\u003c/div>\r\n        \u003c/div>\r\n        \u003cbutton class=\"primary-btn\" id=\"btnAction\">产卵\u003c/button>\r\n        \u003cdiv class=\"cost\" id=\"actionCost\">消耗 4% 储备 · 短冷却后可再产\u003c/div>\r\n        \u003cdiv class=\"toggle-row\" id=\"autoRow\">\r\n          \u003cspan>蚁后自动产卵\u003c/span>\r\n          \u003cdiv class=\"switch on\" id=\"swAuto\">\u003c/div>\r\n        \u003c/div>\r\n      \u003c/div>\r\n\r\n      \u003cdiv class=\"panel\">\r\n        \u003cdiv class=\"panel-title\">\u003cspan>现实发育历期\u003c/span>\u003cspan>26–28°C\u003c/span>\u003c/div>\r\n        \u003cdiv class=\"bio\">\r\n          卵→成虫共 \u003cb>4–6 周\u003c/b>，默认按现实天数推进：\r\n          \u003ctable>\r\n            \u003ctr>\u003ctd>卵期\u003c/td>\u003ctd>10 天\u003c/td>\u003c/tr>\r\n            \u003ctr>\u003ctd>幼虫期\u003c/td>\u003ctd>12 天\u003c/td>\u003c/tr>\r\n            \u003ctr>\u003ctd>蛹期\u003c/td>\u003ctd>12 天\u003c/td>\u003c/tr>\r\n            \u003ctr>\u003ctd>合计（首批工蚁）\u003c/td>\u003ctd>34 天 ≈ 5 周\u003c/td>\u003c/tr>\r\n          \u003c/table>\r\n        \u003c/div>\r\n      \u003c/div>\r\n\r\n      \u003cdiv class=\"panel\">\r\n        \u003cdiv class=\"panel-title\">\u003cspan>本地文件存档\u003c/span>\u003cspan>FILE\u003c/span>\u003c/div>\r\n        \u003cp class=\"file-note\">自动存档保存在浏览器本地；导出为文件可备份到电脑、换设备或清缓存后导入恢复。\u003c/p>\r\n        \u003cdiv class=\"file-btns\">\r\n          \u003cbutton class=\"mini-btn\" id=\"btnExport\">导出存档文件\u003c/button>\r\n          \u003cbutton class=\"mini-btn\" id=\"btnImport\">导入存档文件\u003c/button>\r\n        \u003c/div>\r\n        \u003cinput type=\"file\" id=\"fileInput\" accept=\".json,application/json\" style=\"display:none\">\r\n      \u003c/div>\r\n\r\n      \u003cdiv class=\"panel\">\r\n        \u003cdiv class=\"panel-title\">\u003cspan>模板图鉴\u003c/span>\u003cspan>SPRITES\u003c/span>\u003c/div>\r\n        \u003cdiv class=\"legend\">\r\n          \u003cdiv class=\"legend-row\">\u003cimg src=\"data:image/png;base64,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\" alt=\"\">\u003cspan>\u003cb>P1 工蚁\u003c/b> · 工.png\u003c/span>\u003c/div>\r\n          \u003cdiv class=\"legend-row\">\u003cimg src=\"data:image/png;base64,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\" alt=\"\">\u003cspan>\u003cb>P2 蚁后\u003c/b> · 造型1.png\u003c/span>\u003c/div>\r\n        \u003c/div>\r\n      \u003c/div>\r\n\r\n      \u003cdiv class=\"panel\">\r\n        \u003cdiv class=\"panel-title\">\u003cspan>巢穴纪事\u003c/span>\u003cspan>LOG\u003c/span>\u003c/div>\r\n        \u003cdiv class=\"log\" id=\"log\">\u003c/div>\r\n      \u003c/div>\r\n    \u003c/div>\r\n  \u003c/div>\r\n  \u003cdiv class=\"foot\">快捷键：1 工蚁 · 2 蚁后 · 空格暂停 · 点击空白投喂 / 点击蚁后产卵 · 进度自动存档并支持后台运行\u003c/div>\r\n\u003c/div>\r\n\r\n\u003c!-- 开局倍速选择 -->\r\n\u003cdiv class=\"overlay\" id=\"overlay\">\r\n  \u003cdiv class=\"modal\">\r\n    \u003cdiv class=\"modal-mark\">\u003cimg src=\"data:image/png;base64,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\" alt=\"\">\u003c/div>\r\n    \u003ch2>蚁巢\u003c/h2>\r\n    \u003cp class=\"modal-sub\">津岛铺道蚁 · 一只蚁后独自闭巢，按现实历期发育（卵→成虫约 34 天）\u003c/p>\r\n    \u003cp class=\"modal-label\">请选择时间倍速（开局选定后本局锁定，默认 1 现实日 = 1 游戏日）\u003c/p>\r\n    \u003cdiv class=\"speed-grid\" id=\"speedGrid\">\u003c/div>\r\n    \u003cdiv class=\"modal-btns\">\r\n      \u003cbutton class=\"primary-btn\" id=\"btnStart\">开始新巢\u003c/button>\r\n      \u003cbutton class=\"secondary-btn\" id=\"btnContinue\" style=\"display:none\">继续存档\u003c/button>\r\n    \u003c/div>\r\n    \u003cp class=\"modal-note\">倍速开局锁定不可更改 · 支持后台运行与自动存档 · 想换倍速请「新巢」重开\u003c/p>\r\n  \u003c/div>\r\n\u003c/div>\r\n\r\n\u003cscript>\r\n(() => {\r\n  'use strict';\r\n  const SRC_WORKER = 'data:image/png;base64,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';\r\n  const SRC_QUEEN  = 'data:image/png;base64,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';\r\n  const sprWorker = new Image(); sprWorker.src = SRC_WORKER;\r\n  const sprQueen  = new Image(); sprQueen.src  = SRC_QUEEN;\r\n\r\n  const canvas = document.getElementById('stage');\r\n  const ctx = canvas.getContext('2d');\r\n  const W = 960, H = 540;\r\n\r\n  // 现实历期（天，26–28°C，津岛铺道蚁 Tetramorium tsushimae）\r\n  const REAL_DAYS = { egg: 10, larva: 12, pupa: 12 };\r\n  const Q = { x: 480, y: 205 };\r\n  const BROOD_C = { x: 480, y: 345 };\r\n  const SAVE_KEY = 'anthill_tsushimae_v1';\r\n\r\n  // 倍速：mult = 相对现实时间的倍数（1 表示 1 现实日 = 1 游戏日）\r\n  const SPEEDS = [\r\n    { mult: 1,     name: '1× 实时', eq: '1 现实日 = 1 游戏日', cycle: '首批工蚁约 34 现实日' },\r\n    { mult: 60,    name: '60×',     eq: '1 现实分 = 1 游戏时', cycle: '首批工蚁约 13.6 现实时' },\r\n    { mult: 1440,  name: '1440×',   eq: '1 现实分 = 1 游戏日', cycle: '首批工蚁约 34 现实分' },\r\n    { mult: 8640,  name: '8640×',   eq: '1 现实秒 = 0.1 游戏日', cycle: '首批工蚁约 5.7 现实分' },\r\n    { mult: 86400, name: '86400×',  eq: '1 现实秒 = 1 游戏日', cycle: '首批工蚁约 34 现实秒' },\r\n  ];\r\n\r\n  let S, nextId = 1;\r\n  let mode = 'P2', started = false;\r\n  let speedIdx = 0, paused = false, autoLay = true, soundOn = false;\r\n  let audioCtx = null, hover = null;\r\n  let lastWall = Date.now();\r\n\r\n  const $ = id => document.getElementById(id);\r\n  const uid = () => nextId++;\r\n  const mult = () => SPEEDS[speedIdx].mult;\r\n  const clamp = (v,a,b) => Math.max(a, Math.min(b, v));\r\n  function normAngle(a){ while(a>Math.PI)a-=Math.PI*2; while(a\u003c-Math.PI)a+=Math.PI*2; return a; }\r\n  function motionScale(){ return clamp(Math.pow(mult()/1440, 0.35), 0.6, 3); }\r\n\r\n  function freshState(){\r\n    return {\r\n      day: 0, reserve: 100, layCd: 0, autoCd: 0, animTime: 0, foodSpawnCd: 2,\r\n      workers: [], foods: [], brood: [], particles: [], floats: [], logs: [],\r\n      milestones: [],\r\n    };\r\n  }\r\n  function reset(){\r\n    nextId = 1;\r\n    S = freshState();\r\n    logMsg('一只交尾后的蚁后独自闭巢，靠身体储备开始建群。');\r\n    setMode('P2');\r\n    syncUI();\r\n  }\r\n  function addWorker(x, y, angle){\r\n    S.workers.push({\r\n      id: uid(), x, y, angle: angle==null ? Math.random()*Math.PI*2 : angle,\r\n      state: 'idle', idle: Math.random()*.8, target: null, foodId: null, carry: 0,\r\n      phase: Math.random()*Math.PI*2, speed: 78 + Math.random()*18,\r\n      isNanitic: !S.milestones.includes('firstWorkers'),\r\n    });\r\n  }\r\n  function addFood(x, y, kind){\r\n    if (S.foods.length >= 14) return;\r\n    const types = ['crumb','seed','berry'];\r\n    S.foods.push({\r\n      id: uid(),\r\n      x: Math.max(46, Math.min(W-46, x)),\r\n      y: Math.max(46, Math.min(H-46, y)),\r\n      kind: kind || types[Math.floor(Math.random()*types.length)],\r\n      claimedBy: null, phase: Math.random()*6,\r\n    });\r\n  }\r\n  function logMsg(msg){\r\n    S.logs.unshift('第 '+Math.floor(S.day)+' 天 · '+msg);\r\n    if (S.logs.length > 28) S.logs.pop();\r\n    $('log').innerHTML = S.logs.map(m=>'\u003cdiv>'+m+'\u003c/div>').join('');\r\n  }\r\n  function floatText(text, x, y, color){\r\n    S.floats.push({text, x, y, life:1.6, color:color||'#1d1a16'});\r\n  }\r\n  function burst(x, y, color, count){\r\n    for (let i=0;i\u003c(count||8);i++){\r\n      const a = Math.random()*Math.PI*2, sp = 18+Math.random()*38;\r\n      S.particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-12,life:.7+Math.random()*.4,color:color||'#c2623c',r:1.6+Math.random()*1.8});\r\n    }\r\n  }\r\n  function beep(freq, dur, type, vol){\r\n    if (!soundOn) return;\r\n    try{\r\n      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();\r\n      if (audioCtx.state === 'suspended') audioCtx.resume();\r\n      const o = audioCtx.createOscillator(), g = audioCtx.createGain();\r\n      o.type = type || 'sine'; o.frequency.value = freq;\r\n      g.gain.setValueAtTime(vol||.05, audioCtx.currentTime);\r\n      g.gain.exponentialRampToValueAtTime(.0001, audioCtx.currentTime + (dur||.12));\r\n      o.connect(g); g.connect(audioCtx.destination);\r\n      o.start(); o.stop(audioCtx.currentTime + (dur||.12));\r\n    }catch(e){}\r\n  }\r\n  function milestone(key, msg){\r\n    if (S.milestones.includes(key)) return;\r\n    S.milestones.push(key);\r\n    logMsg('★ ' + msg);\r\n    floatText('★ ' + msg, W/2, 52, '#c2623c');\r\n  }\r\n\r\n  // ---- 产卵 ----------------------------------------------------------------\r\n  function layEgg(){\r\n    if (S.reserve \u003c 8 || S.layCd > 0 || S.brood.length >= 24) return false;\r\n    S.reserve -= 4;\r\n    S.layCd = 0.6;                       // 真实秒冷却，便于点击\r\n    const bx = BROOD_C.x + (Math.random()-.5)*80;\r\n    const by = BROOD_C.y + (Math.random()-.5)*50;\r\n    S.brood.push({id:uid(), stage:'egg', ageDays:0, x:bx, y:by});\r\n    burst(bx, by, '#cf9a3c', 8);\r\n    floatText('+1 卵', bx, by - 22, '#c2623c');\r\n    beep(660,.13,'sine',.05);\r\n    if (S.brood.length === 1) milestone('firstEgg','蚁后产下第一枚卵');\r\n    syncUI();\r\n    return true;\r\n  }\r\n\r\n  // ---- 工蚁行为（平滑转向） -------------------------------------------------\r\n  function pickTask(w){\r\n    const free = S.foods.filter(f => !f.claimedBy);\r\n    if (free.length){\r\n      let best = free[0], bd = Infinity;\r\n      for (const f of free){\r\n        const d = Math.hypot(f.x-w.x, f.y-w.y);\r\n        if (d \u003c bd){ bd = d; best = f; }\r\n      }\r\n      best.claimedBy = w.id;\r\n      w.foodId = best.id;\r\n      w.target = {x:best.x, y:best.y};\r\n      w.state = 'toFood';\r\n      return;\r\n    }\r\n    w.state = 'wander';\r\n    w.target = { x: Q.x + (Math.random()-.5)*170, y: Q.y + (Math.random()-.5)*120 };\r\n  }\r\n  function arrive(w){\r\n    w.x = w.target.x; w.y = w.target.y;\r\n    if (w.state === 'toFood'){\r\n      const idx = S.foods.findIndex(f => f.id === w.foodId);\r\n      if (idx >= 0){\r\n        const f = S.foods.splice(idx,1)[0];\r\n        // 平滑掉头朝蚁后\r\n        w.angle = normAngle(w.angle + Math.PI);\r\n        w.carry = 1;\r\n        burst(f.x, f.y, '#c2623c', 5);\r\n        w.target = {x:Q.x + (Math.random()-.5)*40, y:Q.y + 18};\r\n        w.state = 'toQueen';\r\n      } else { w.state = 'idle'; w.idle = .4; w.foodId = null; }\r\n    } else if (w.state === 'toQueen'){\r\n      w.carry = 0;\r\n      const before = S.reserve;\r\n      S.reserve = Math.min(100, S.reserve + 10);\r\n      floatText('+'+Math.round(S.reserve-before)+'% 储备', Q.x + 42, Q.y - 46, '#cf9a3c');\r\n      burst(Q.x + 30, Q.y + 12, '#cf9a3c', 7);\r\n      beep(560,.09,'sine',.03);\r\n      logMsg('工蚁将食物反哺蚁后，身体储备 '+Math.round(S.reserve)+'%');\r\n      w.state = 'idle'; w.idle = .4 + Math.random()*.7; w.foodId = null;\r\n    } else {\r\n      w.state = 'idle'; w.idle = .3 + Math.random()*1.1;\r\n    }\r\n  }\r\n  function updateWorker(w, dt){\r\n    if (w.state === 'idle'){\r\n      w.idle -= dt;\r\n      if (w.idle \u003c= 0) pickTask(w);\r\n      return;\r\n    }\r\n    const dx = w.target.x - w.x, dy = w.target.y - w.y;\r\n    const dist = Math.hypot(dx, dy);\r\n    const desired = Math.atan2(dy, dx);\r\n    const diff = normAngle(desired - w.angle);\r\n    // 转向速度有限，临近目标时更灵活，形成圆滑弧线\r\n    const near = dist \u003c 45;\r\n    const turnRate = near ? 11 : 6.5;\r\n    const maxTurn = turnRate * dt;\r\n    w.angle = normAngle(w.angle + clamp(diff, -maxTurn, maxTurn));\r\n    const slow = 1 - 0.45 * Math.min(1, Math.abs(diff)/Math.PI);\r\n    const step = w.speed * slow * dt;\r\n    if (dist \u003c= Math.max(step, near ? 9 : 6)){\r\n      arrive(w);\r\n    } else {\r\n      w.x += Math.cos(w.angle) * step;\r\n      w.y += Math.sin(w.angle) * step;\r\n    }\r\n  }\r\n\r\n  // ---- 发育（严格按现实游戏天数） ------------------------------------------\r\n  function hatch(b){\r\n    S.brood.splice(S.brood.indexOf(b), 1);\r\n    addWorker(b.x + (Math.random()-.5)*20, b.y + 14, Math.random()*Math.PI*2);\r\n    burst(b.x, b.y, '#1d1a16', 10);\r\n    floatText('工蚁羽化', b.x, b.y - 26, '#1d1a16');\r\n    beep(720,.15,'triangle',.04);\r\n    logMsg('1 只工蚁羽化（现存 '+S.workers.length+' 只）');\r\n    if (S.workers.length === 1) milestone('firstWorkers','首批工蚁（nanitics）羽化，约第 5 周');\r\n    if (S.workers.length >= 5) milestone('w5','工蚁数量达到 5 只');\r\n    if (S.workers.length >= 10) milestone('w10','工蚁数量达到 10 只');\r\n  }\r\n  function advanceBrood(dayDt){\r\n    for (let i=S.brood.length-1; i>=0; i--){\r\n      const b = S.brood[i];\r\n      let rem = dayDt;\r\n      let gone = false;\r\n      while (rem > 0 && !gone){\r\n        const need = REAL_DAYS[b.stage] - b.ageDays;\r\n        if (rem \u003c need){ b.ageDays += rem; rem = 0; }\r\n        else {\r\n          rem -= need; b.ageDays = 0;\r\n          if (b.stage === 'egg'){\r\n            b.stage = 'larva';\r\n            if (S.brood.filter(o=>o.stage==='larva').length === 1) logMsg('首批卵孵化为幼虫');\r\n          } else if (b.stage === 'larva'){\r\n            b.stage = 'pupa';\r\n            if (S.brood.filter(o=>o.stage==='pupa').length === 1) logMsg('幼虫化蛹');\r\n          } else { hatch(b); gone = true; }\r\n        }\r\n      }\r\n    }\r\n  }\r\n\r\n  // ---- 时间推进（支持 wall-clock 后台追赶） --------------------------------\r\n  function advance(realDt){\r\n    realDt = clamp(realDt, 0, 86400);                 // 单次最多追赶 1 现实日\r\n    const dayDt = Math.min(realDt * mult() / 86400, 400); // 单次最多推进 400 游戏日\r\n    const motionDt = Math.min(realDt, 3) * motionScale();\r\n\r\n    S.day += dayDt;\r\n    S.animTime += Math.min(realDt, 3);\r\n\r\n    // 按游戏天数分块推进发育、储备消耗与自动产卵\r\n    const realPerDay = 86400 / mult();\r\n    let rem = dayDt, guard = 0;\r\n    while (rem > 0 && guard++ \u003c 1000){\r\n      const step = Math.min(rem, Math.max(0.25, rem/600));\r\n      rem -= step;\r\n      S.reserve = Math.max(0, S.reserve - step * 1.0); // 每游戏日消耗 1% 储备\r\n      S.layCd = Math.max(0, S.layCd - step * realPerDay);\r\n      S.autoCd = Math.max(0, S.autoCd - step);\r\n      if (autoLay && S.reserve >= 18 && S.autoCd \u003c= 0 && S.brood.length \u003c 16){\r\n        if (layEgg()) S.autoCd = 2.0;                 // 每 2 游戏日自动产一枚\r\n      }\r\n      advanceBrood(step);\r\n    }\r\n    S.layCd = Math.max(0, S.layCd - Math.min(realDt, 3));\r\n\r\n    // 地面自然出现食物（每约 3 游戏日）\r\n    S.foodSpawnCd -= dayDt;\r\n    if (S.foodSpawnCd \u003c= 0){\r\n      S.foodSpawnCd = 3 + Math.random()*2;\r\n      if (S.foods.length \u003c 5){\r\n        addFood(70 + Math.random()*(W-140), 70 + Math.random()*(H-140));\r\n        logMsg('地面出现新的食物');\r\n      }\r\n    }\r\n\r\n    // 工蚁移动与特效（子步进保证平滑转向）\r\n    let mrem = motionDt, mguard = 0;\r\n    while (mrem > 0 && mguard++ \u003c 120){\r\n      const st = Math.min(mrem, 0.05);\r\n      mrem -= st;\r\n      S.workers.forEach(w => updateWorker(w, st));\r\n    }\r\n    for (let i=S.particles.length-1;i>=0;i--){\r\n      const p = S.particles[i];\r\n      p.x += p.vx*motionDt; p.y += p.vy*motionDt; p.vy += 40*motionDt; p.life -= motionDt;\r\n      if (p.life \u003c= 0) S.particles.splice(i,1);\r\n    }\r\n    for (let i=S.floats.length-1;i>=0;i--){\r\n      const f = S.floats[i]; f.y -= 15*Math.min(motionDt,1); f.life -= Math.min(motionDt,1);\r\n      if (f.life \u003c= 0) S.floats.splice(i,1);\r\n    }\r\n    syncUI();\r\n  }\r\n\r\n  // ---- 绘制（纯白，无任何背景） --------------------------------------------\r\n  function drawFoodShape(x,y,kind,scale){\r\n    ctx.save(); ctx.translate(x,y); ctx.scale(scale||1,scale||1);\r\n    ctx.strokeStyle='#1d1a16'; ctx.lineWidth=1.4;\r\n    if (kind==='berry'){\r\n      ctx.beginPath(); ctx.arc(0,0,5.2,0,6.283); ctx.fillStyle='#c2623c'; ctx.fill(); ctx.stroke();\r\n      ctx.beginPath(); ctx.moveTo(0,-5); ctx.lineTo(2,-8); ctx.stroke();\r\n    } else if (kind==='seed'){\r\n      ctx.beginPath(); ctx.ellipse(0,0,6.5,3.6,-.35,0,6.283); ctx.fillStyle='#d7ad63'; ctx.fill(); ctx.stroke();\r\n      ctx.beginPath(); ctx.moveTo(-4,0); ctx.lineTo(4,-1); ctx.stroke();\r\n    } else {\r\n      ctx.beginPath();\r\n      ctx.moveTo(-6,1); ctx.lineTo(-4,-4); ctx.lineTo(1,-5); ctx.lineTo(6,-1); ctx.lineTo(4,4); ctx.lineTo(-2,5); ctx.closePath();\r\n      ctx.fillStyle='#c98552'; ctx.fill(); ctx.stroke();\r\n    }\r\n    ctx.restore();\r\n  }\r\n  function drawAnt(img, x, y, width, angle, bob, wobble){\r\n    if (!img.complete || !img.naturalWidth) return;\r\n    const h = width * img.naturalHeight / img.naturalWidth;\r\n    ctx.save();\r\n    ctx.translate(x, y + bob);\r\n    ctx.rotate(angle + (wobble||0));\r\n    ctx.drawImage(img, -width/2, -h/2, width, h);\r\n    ctx.restore();\r\n  }\r\n  function drawBrood(){\r\n    S.brood.forEach(b=>{\r\n      const p = b.ageDays / REAL_DAYS[b.stage];\r\n      ctx.save(); ctx.translate(b.x, b.y);\r\n      ctx.strokeStyle='#1d1a16'; ctx.lineWidth=1.3;\r\n      if (b.stage==='egg'){\r\n        ctx.beginPath(); ctx.ellipse(0,0,5.4,7.6,.25,0,6.283);\r\n        ctx.fillStyle='#fffdf5'; ctx.fill(); ctx.stroke();\r\n      } else if (b.stage==='larva'){\r\n        ctx.beginPath(); ctx.ellipse(0,0,8,5,-.2,0,6.283);\r\n        ctx.fillStyle='#f3e2bd'; ctx.fill(); ctx.stroke();\r\n        ctx.beginPath(); ctx.moveTo(-4,-2); ctx.lineTo(-2,2); ctx.moveTo(0,-3); ctx.lineTo(2,2); ctx.moveTo(4,-2); ctx.lineTo(6,1); ctx.stroke();\r\n      } else {\r\n        ctx.beginPath(); ctx.ellipse(0,0,6.4,8.6,.15,0,6.283);\r\n        ctx.fillStyle='#e7d7b8'; ctx.fill(); ctx.stroke();\r\n        ctx.beginPath(); ctx.moveTo(-3,-4); ctx.lineTo(3,4); ctx.moveTo(3,-4); ctx.lineTo(-3,4); ctx.strokeStyle='rgba(29,26,22,.45)'; ctx.stroke();\r\n      }\r\n      ctx.beginPath(); ctx.arc(0,0,10,-Math.PI/2,-Math.PI/2 + p*6.283);\r\n      ctx.strokeStyle='rgba(194,98,60,.6)'; ctx.lineWidth=1.5; ctx.stroke();\r\n      ctx.restore();\r\n    });\r\n  }\r\n  function drawQueen(){\r\n    const bob = Math.sin(S.animTime*2)*1.0;\r\n    ctx.save();\r\n    ctx.beginPath(); ctx.arc(Q.x, Q.y, 62, -Math.PI/2, -Math.PI/2 + (S.reserve/100)*6.283);\r\n    ctx.strokeStyle = S.reserve \u003c 20 ? '#c2623c' : 'rgba(207,154,60,.7)';\r\n    ctx.lineWidth = 2; ctx.setLineDash([3,4]); ctx.stroke();\r\n    ctx.restore();\r\n    drawAnt(sprQueen, Q.x, Q.y, 130, 0, bob, Math.sin(S.animTime*1.5)*.012);\r\n    ctx.fillStyle='#1d1a16'; ctx.font='bold 10px sans-serif';\r\n    ctx.fillText('P2 蚁后', Q.x - 22, Q.y - 70);\r\n    if (S.reserve >= 8 && S.layCd \u003c= 0 && S.brood.length \u003c 24){\r\n      ctx.fillStyle = '#c2623c';\r\n      ctx.beginPath(); ctx.arc(Q.x + 56, Q.y - 42, 6, 0, 6.283); ctx.fill();\r\n      ctx.fillStyle='#fff'; ctx.font='bold 8px sans-serif'; ctx.fillText('卵', Q.x+53, Q.y-39);\r\n    }\r\n  }\r\n  function drawWorkers(){\r\n    S.workers.forEach(w=>{\r\n      const moving = w.state !== 'idle';\r\n      const bob = Math.sin(S.animTime*8 + w.phase)*1.0;\r\n      const wobble = Math.sin(S.animTime*7 + w.phase)*0.025*(moving?1:0.35);\r\n      drawAnt(sprWorker, w.x, w.y, w.isNanitic ? 54 : 62, w.angle, bob, wobble);\r\n      if (w.carry){\r\n        const fx = w.x + Math.cos(w.angle)*24, fy = w.y + Math.sin(w.angle)*24;\r\n        drawFoodShape(fx, fy + bob, 'crumb', .72);\r\n      }\r\n      if (hover && hover.type==='ant' && hover.id===w.id){\r\n        ctx.beginPath(); ctx.arc(w.x, w.y, 26, 0, 6.283);\r\n        ctx.strokeStyle='#c2623c'; ctx.lineWidth=1.2; ctx.setLineDash([3,3]); ctx.stroke(); ctx.setLineDash([]);\r\n      }\r\n    });\r\n  }\r\n  function drawEffects(){\r\n    S.foods.forEach(f=>{\r\n      drawFoodShape(f.x, f.y + Math.sin(S.animTime*2+f.phase)*.6, f.kind, 1.15);\r\n    });\r\n    S.particles.forEach(p=>{\r\n      ctx.globalAlpha = Math.min(1, p.life*1.4);\r\n      ctx.fillStyle = p.color;\r\n      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,6.283); ctx.fill();\r\n    });\r\n    ctx.globalAlpha = 1;\r\n    ctx.font='bold 12px \"Songti SC\",serif'; ctx.textAlign='center';\r\n    S.floats.forEach(f=>{\r\n      ctx.globalAlpha = Math.min(1, f.life*1.1);\r\n      ctx.fillStyle = f.color;\r\n      ctx.fillText(f.text, f.x, f.y);\r\n    });\r\n    ctx.globalAlpha = 1; ctx.textAlign='left';\r\n    if (hover && hover.type==='ground'){\r\n      ctx.save();\r\n      ctx.strokeStyle='rgba(194,98,60,.65)'; ctx.lineWidth=1.5; ctx.setLineDash([4,4]);\r\n      ctx.beginPath(); ctx.arc(hover.x, hover.y, 11, 0, 6.283); ctx.stroke();\r\n      ctx.restore();\r\n    }\r\n  }\r\n  function render(){\r\n    ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,W,H);\r\n    if (!S) return;\r\n    drawEffects();\r\n    drawBrood();\r\n    drawQueen();\r\n    drawWorkers();\r\n  }\r\n\r\n  // ---- UI ------------------------------------------------------------------\r\n  function syncUI(){\r\n    if (!S) return;\r\n    const egg = S.brood.filter(b=>b.stage==='egg').length;\r\n    const lar = S.brood.filter(b=>b.stage==='larva').length;\r\n    const pup = S.brood.filter(b=>b.stage==='pupa').length;\r\n    $('stDay').textContent = Math.floor(S.day);\r\n    $('stWorkers').textContent = S.workers.length;\r\n    $('stBrood').textContent = egg+' / '+lar+' / '+pup;\r\n    $('stReserve').innerHTML = Math.round(S.reserve)+'\u003csmall>%\u003c/small>';\r\n    $('m1Val').textContent = Math.round(S.reserve)+'%';\r\n    $('m1Fill').style.width = S.reserve+'%';\r\n    $('m2Val').textContent = egg+' / '+lar+' / '+pup;\r\n    $('m2Fill').style.width = Math.min(100, S.brood.length/16*100)+'%';\r\n    $('hintText').innerHTML = '\u003cb>第 '+Math.floor(S.day)+' 天\u003c/b>（第 '+Math.floor(S.day/7)+' 周） · 26–28°C · '+SPEEDS[speedIdx].eq+' · 点击空白投喂，点击蚁后产卵';\r\n    $('btnSpeed').textContent = SPEEDS[speedIdx].name;\r\n\r\n    if (mode === 'P2'){\r\n      const ok = S.reserve >= 8 && S.layCd \u003c= 0 && S.brood.length \u003c 24;\r\n      $('btnAction').disabled = !ok;\r\n      $('btnAction').textContent = '产卵';\r\n      $('actionCost').textContent = ok\r\n        ? '消耗 4% 储备 · 短冷却后可再产'\r\n        : (S.reserve \u003c 8 ? '身体储备不足，需工蚁反哺食物' : (S.brood.length >= 24 ? '育幼区已满' : '蚁后稍作休息…'));\r\n      $('autoRow').style.display = 'flex';\r\n    } else {\r\n      $('btnAction').disabled = false;\r\n      $('btnAction').textContent = '投放食物';\r\n      $('actionCost').textContent = S.workers.length\r\n        ? '点击空白处撒下食物 · 工蚁搬回反哺蚁后'\r\n        : '尚无工蚁 · 待首批卵羽化后即可觅食喂食';\r\n      $('autoRow').style.display = 'none';\r\n    }\r\n  }\r\n  function setMode(m){\r\n    mode = m;\r\n    $('tabP1').classList.toggle('active', m==='P1');\r\n    $('tabP2').classList.toggle('active', m==='P2');\r\n    $('unitImg').src = m==='P1' ? SRC_WORKER : SRC_QUEEN;\r\n    $('unitName').textContent = m==='P1' ? 'P1 · 工蚁' : 'P2 · 蚁后';\r\n    $('unitDesc').textContent = m==='P1'\r\n      ? '由蚁后抚育出的首批工蚁（nanitics）体型偏小色浅；负责外出觅食并把食物反哺蚁后。'\r\n      : '交尾后独自闭巢，靠身体储备产卵并育出首批工蚁；工蚁羽化后由它们觅食反哺。';\r\n    $('m1Fill').className = 'meter-fill' + (m==='P1' ? ' store' : '');\r\n    syncUI();\r\n  }\r\n  function canvasPoint(evt){\r\n    const r = canvas.getBoundingClientRect();\r\n    return { x:(evt.clientX-r.left)/r.width*W, y:(evt.clientY-r.top)/r.height*H };\r\n  }\r\n  function hitTest(p){\r\n    if (Math.hypot(p.x-Q.x, p.y-Q.y) \u003c 66) return {type:'queen'};\r\n    for (const w of S.workers) if (Math.hypot(p.x-w.x, p.y-w.y) \u003c 30) return {type:'ant', id:w.id};\r\n    return {type:'ground', x:p.x, y:p.y};\r\n  }\r\n  canvas.addEventListener('mousemove', e=>{\r\n    if (!started) return;\r\n    const p = canvasPoint(e), h = hitTest(p);\r\n    hover = h && (h.type==='ground' || h.type==='ant') ? h : null;\r\n    canvas.style.cursor = h ? 'pointer' : 'default';\r\n  });\r\n  canvas.addEventListener('mouseleave', ()=>hover=null);\r\n  canvas.addEventListener('click', e=>{\r\n    if (!started) return;\r\n    const p = canvasPoint(e), h = hitTest(p);\r\n    if (h.type === 'queen'){\r\n      if (mode !== 'P2') setMode('P2');\r\n      if (!layEgg()) floatText('需储备≥8% 且稍冷却', Q.x, Q.y - 74, '#c2623c');\r\n      return;\r\n    }\r\n    if (h.type === 'ground'){\r\n      addFood(h.x, h.y);\r\n      burst(h.x, h.y, '#c2623c', 6);\r\n      floatText('+ 食物', h.x, h.y - 22, '#c2623c');\r\n      beep(520,.07,'triangle',.03);\r\n      if (mode !== 'P1') setMode('P1');\r\n      return;\r\n    }\r\n    if (h.type === 'ant'){\r\n      const w = S.workers.find(o=>o.id===h.id);\r\n      if (w) floatText(w.state==='toFood'?'觅食中':w.state==='toQueen'?'反哺中':'待命', w.x, w.y-26, '#1d1a16');\r\n    }\r\n  });\r\n\r\n  // ---- 存档 / 读档 / 本地文件 ----------------------------------------------\r\n  function buildSaveData(){\r\n    return {\r\n      v:1, savedAt: Date.now(), speedIdx, autoLay,\r\n      day:S.day, reserve:S.reserve, layCd:0, autoCd:S.autoCd, foodSpawnCd:S.foodSpawnCd,\r\n      workers:S.workers.map(w=>({id:w.id,x:w.x,y:w.y,angle:w.angle,state:w.state,idle:w.idle,target:w.target,foodId:w.foodId,carry:w.carry,phase:w.phase,speed:w.speed,isNanitic:w.isNanitic})),\r\n      foods:S.foods, brood:S.brood, logs:S.logs.slice(0,28), milestones:S.milestones,\r\n    };\r\n  }\r\n  function saveGame(silent){\r\n    if (!S) return;\r\n    const data = buildSaveData();\r\n    try{\r\n      localStorage.setItem(SAVE_KEY, JSON.stringify(data));\r\n      const t = new Date(data.savedAt);\r\n      const hh = String(t.getHours()).padStart(2,'0'), mm = String(t.getMinutes()).padStart(2,'0');\r\n      $('saveStatus').textContent = '存档 '+hh+':'+mm;\r\n      if (!silent){ floatText('已存档', W/2, 56, '#6f8560'); beep(700,.1,'sine',.04); }\r\n    }catch(e){ if(!silent) floatText('存档失败', W/2, 56, '#c2623c'); }\r\n  }\r\n  function hasSave(){ try{ return !!localStorage.getItem(SAVE_KEY); }catch(e){ return false; } }\r\n  function applySaveData(d, fromStart){\r\n    if (!d || d.v !== 1 || !Array.isArray(d.workers)) return false;\r\n    S = freshState();\r\n    nextId = 1;\r\n    S.day = d.day||0; S.reserve = d.reserve==null?100:d.reserve;\r\n    S.autoCd = d.autoCd||0; S.foodSpawnCd = d.foodSpawnCd==null?2:d.foodSpawnCd;\r\n    S.logs = d.logs||[]; S.milestones = d.milestones||[];\r\n    S.brood = (d.brood||[]).map(b=>({...b, id:uid()}));\r\n    S.foods = (d.foods||[]).map(f=>({...f, id:uid()}));\r\n    S.workers = (d.workers||[]).map(w=>({...w, id:uid()}));\r\n    nextId = Math.max(nextId, ...S.brood.map(b=>b.id), ...S.foods.map(f=>f.id), ...S.workers.map(w=>w.id)) + 1;\r\n    speedIdx = clamp(d.speedIdx||0, 0, SPEEDS.length-1);\r\n    autoLay = d.autoLay!==false;\r\n    $('swAuto').classList.toggle('on', autoLay);\r\n    // 离线 / 后台追赶\r\n    const elapsed = Math.max(0, (Date.now() - (d.savedAt||Date.now()))/1000);\r\n    if (elapsed > 1){\r\n      const before = S.day;\r\n      advance(elapsed);\r\n      const gained = S.day - before;\r\n      if (gained > 0.1) logMsg('后台/离线推进 '+gained.toFixed(1)+' 游戏日');\r\n    }\r\n    setMode('P2');\r\n    syncUI();\r\n    if (fromStart){ started = true; $('overlay').classList.add('hidden'); lastWall = Date.now(); saveGame(true); }\r\n    return true;\r\n  }\r\n  function loadGame(fromStart){\r\n    try{\r\n      const raw = localStorage.getItem(SAVE_KEY);\r\n      if (!raw) return false;\r\n      return applySaveData(JSON.parse(raw), fromStart);\r\n    }catch(e){ return false; }\r\n  }\r\n  function exportSave(){\r\n    if (!S) return;\r\n    const data = buildSaveData();\r\n    const txt = JSON.stringify(data, null, 2);\r\n    const url = URL.createObjectURL(new Blob([txt], {type:'application/json'}));\r\n    const d = new Date(data.savedAt);\r\n    const stamp = d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')\r\n      +'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');\r\n    const a = document.createElement('a');\r\n    a.href = url;\r\n    a.download = '蚁巢存档-第'+Math.floor(S.day)+'天-'+stamp+'.json';\r\n    document.body.appendChild(a); a.click(); a.remove();\r\n    setTimeout(()=>URL.revokeObjectURL(url), 1000);\r\n    floatText('已导出存档文件', W/2, 56, '#6f8560');\r\n    beep(760,.1,'sine',.04);\r\n  }\r\n  function importSave(file){\r\n    if (!file) return;\r\n    const reader = new FileReader();\r\n    reader.onload = ()=>{\r\n      let ok = false;\r\n      try{ ok = applySaveData(JSON.parse(reader.result), true); }catch(e){ ok = false; }\r\n      if (ok){ floatText('已导入存档', W/2, 56, '#6f8560'); beep(760,.1,'sine',.04); }\r\n      else floatText('存档文件无效', W/2, 56, '#c2623c');\r\n      $('fileInput').value = '';\r\n    };\r\n    reader.onerror = ()=>{ floatText('读取文件失败', W/2, 56, '#c2623c'); $('fileInput').value = ''; };\r\n    reader.readAsText(file);\r\n  }\r\n\r\n  // ---- 开局倍速选择 --------------------------------------------------------\r\n  function buildSpeedGrid(){\r\n    const grid = $('speedGrid');\r\n    grid.innerHTML = '';\r\n    SPEEDS.forEach((s, i)=>{\r\n      const b = document.createElement('button');\r\n      b.className = 'speed-card' + (i===speedIdx?' active':'');\r\n      b.innerHTML = '\u003cspan class=\"s-name\">'+s.name+'\u003c/span>\u003cspan class=\"s-eq\">'+s.eq+'\u003c/span>\u003cspan class=\"s-cycle\">'+s.cycle+'\u003c/span>';\r\n      b.onclick = ()=>{ speedIdx = i; buildSpeedGrid(); };\r\n      grid.appendChild(b);\r\n    });\r\n  }\r\n  function showStart(){\r\n    speedIdx = 0;   // 默认 1 现实日 = 1 游戏日\r\n    buildSpeedGrid();\r\n    const cont = $('btnContinue');\r\n    if (hasSave()){\r\n      cont.style.display = '';\r\n      try{\r\n        const d = JSON.parse(localStorage.getItem(SAVE_KEY));\r\n        cont.textContent = '继续存档（第 '+Math.floor(d.day||0)+' 天）';\r\n      }catch(e){ cont.textContent = '继续存档'; }\r\n    } else cont.style.display = 'none';\r\n    $('overlay').classList.remove('hidden');\r\n  }\r\n  $('btnStart').onclick = ()=>{\r\n    reset();\r\n    started = true;\r\n    lastWall = Date.now();\r\n    $('overlay').classList.add('hidden');\r\n    saveGame(true);\r\n  };\r\n  $('btnContinue').onclick = ()=>{ if(!loadGame(true)){ reset(); started=true; $('overlay').classList.add('hidden'); } };\r\n\r\n  // ---- 控制 ----------------------------------------------------------------\r\n  $('tabP1').onclick = ()=>setMode('P1');\r\n  $('tabP2').onclick = ()=>setMode('P2');\r\n  $('btnAction').onclick = ()=>{ mode==='P1' ? scatter() : layEgg(); };\r\n  function scatter(){\r\n    for (let i=0;i\u003c3;i++) addFood(90 + Math.random()*(W-180), 70 + Math.random()*(H-140));\r\n    beep(520,.09,'triangle',.04);\r\n    floatText('+ 食物', W/2, 78, '#c2623c');\r\n  }\r\n  $('swAuto').onclick = ()=>{\r\n    autoLay = !autoLay;\r\n    $('swAuto').classList.toggle('on', autoLay);\r\n    logMsg('自动产卵已' + (autoLay ? '开启' : '关闭'));\r\n  };\r\n  $('btnPause').onclick = ()=>{ paused=!paused; $('btnPause').textContent=paused?'继续':'暂停'; $('btnPause').classList.toggle('on',paused); };\r\n  $('btnSave').onclick = ()=>saveGame(false);\r\n  $('btnLoad').onclick = ()=>{ if(loadGame(false)){ floatText('已读档', W/2, 56, '#6f8560'); beep(700,.1,'sine',.04); } else floatText('无存档', W/2, 56, '#c2623c'); };\r\n  $('btnExport').onclick = ()=>exportSave();\r\n  $('btnImport').onclick = ()=>$('fileInput').click();\r\n  $('fileInput').onchange = e=>importSave(e.target.files && e.target.files[0]);\r\n  $('btnSound').onclick = ()=>{ soundOn=!soundOn; $('btnSound').textContent='音效:'+(soundOn?'开':'关'); $('btnSound').classList.toggle('on',soundOn); };\r\n  $('btnReset').onclick = ()=>{\r\n    reset();\r\n    try{ localStorage.removeItem(SAVE_KEY); }catch(e){}\r\n    $('saveStatus').textContent = '';\r\n    logMsg('已重建新巢');\r\n  };\r\n  document.addEventListener('keydown', e=>{\r\n    if (!started) return;\r\n    if (e.key==='1') setMode('P1');\r\n    else if (e.key==='2') setMode('P2');\r\n    else if (e.code==='Space'){ e.preventDefault(); $('btnPause').click(); }\r\n  });\r\n\r\n  // ---- 主循环：wall-clock 计时，后台也能持续推进 ----------------------------\r\n  function tick(){\r\n    const now = Date.now();\r\n    const dt = (now - lastWall)/1000;\r\n    lastWall = now;\r\n    if (started && !paused && S) advance(dt);\r\n    render();\r\n  }\r\n  function rafLoop(){ tick(); requestAnimationFrame(rafLoop); }\r\n  // 前台高帧率渲染；后台 rAF 被节流时由定时器按真实时间补算\r\n  setInterval(()=>{ if (document.hidden) tick(); }, 1000);\r\n  document.addEventListener('visibilitychange', ()=>{\r\n    if (document.hidden){ if(started) saveGame(true); }\r\n    else { tick(); }\r\n  });\r\n  window.addEventListener('beforeunload', ()=>{ if(started) saveGame(true); });\r\n  setInterval(()=>{ if(started && !document.hidden) saveGame(true); }, 5000);\r\n\r\n  reset();\r\n  showStart();\r\n  requestAnimationFrame(rafLoop);\r\n})();\r\n\u003c/script>\r\n\u003c/body>\r\n\u003c/html>\r\n"</script>
+
+<script>
+(function () {
+  "use strict";
+
+  const STORAGE_KEY = "ant_log_data_v1";
+  const THEME_KEY = "ant_log_theme_v1";
+  const META_KEY = "ant_log_updated_v1";
+
+  let nests = [];
+
+  // 本地文件保存相关状态
+  let localFileHandle = null;
+  let localLastSync = 0;
+  let localWriteChain = Promise.resolve();
+  const supportsLocalFile = typeof window.showSaveFilePicker === "function";
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function escapeHtml(str) {
+    if (str === undefined || str === null) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatTime(ts) {
+    const d = new Date(ts);
+    const pad = n => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  // ================= 饲养天数（按现实时间实时计算） =================
+
+  const DAY_MS = 24 * 60 * 60 * 1000;
+
+  function startOfToday() {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }
+
+  function todayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  }
+
+  // 解析 "YYYY-MM-DD" 为本地零点时间戳，非法日期返回 null
+  function parseDateStr(str) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(str || ""));
+    if (!m) return null;
+    const y = parseInt(m[1], 10);
+    const mo = parseInt(m[2], 10) - 1;
+    const da = parseInt(m[3], 10);
+    const d = new Date(y, mo, da);
+    if (d.getFullYear() !== y || d.getMonth() !== mo || d.getDate() !== da) return null;
+    return d.getTime();
+  }
+
+  // 饲养天数：开始当天算第 1 天；未设置日期返回 null
+  function calcDays(startDate) {
+    const start = parseDateStr(startDate);
+    if (start === null) return null;
+    const days = Math.round((startOfToday() - start) / DAY_MS) + 1;
+    return days >= 1 ? days : 0;
+  }
+
+  // 校验用户输入的日期：留空合法（返回 ""），非法或晚于今天返回 null
+  function validateStartDate(raw) {
+    const value = (raw || "").trim();
+    if (!value) return "";
+    const start = parseDateStr(value);
+    if (start === null) {
+      alert("饲养开始日期格式不正确，请重新选择");
+      return null;
+    }
+    if (start > startOfToday()) {
+      alert("饲养开始日期不能晚于今天");
+      return null;
+    }
+    return value;
+  }
+
+  // 仅刷新页面上的天数与日期上限，不重新渲染，避免打断正在输入的内容
+  function refreshDayCounts() {
+    const maxDate = todayStr();
+    document.querySelectorAll('input[type="date"]').forEach(inp => {
+      inp.max = maxDate;
+    });
+    document.querySelectorAll(".stat-num[data-days-start]").forEach(el => {
+      const raw = el.getAttribute("data-days-start") || "";
+      const days = calcDays(raw);
+      el.textContent = days === null ? "—" : days;
+      const stat = el.closest(".stat");
+      if (stat) stat.title = raw ? `自 ${raw} 起饲养` : "尚未设置饲养开始日期";
+    });
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) nests = parsed;
+      }
+    } catch (e) {
+      console.warn("读取数据失败", e);
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(nests));
+      markUpdated();
+    } catch (e) {
+      console.warn("保存失败", e);
+      if (e.name === "QuotaExceededError") {
+        alert("存储空间已满，建议删除部分照片或导出备份后清理。");
+      }
+    }
+    // 已绑定本地文件时，任何修改都会自动同步写入该文件
+    if (localFileHandle) writeLocalFile();
+  }
+
+  function markUpdated() {
+    try {
+      localStorage.setItem(META_KEY, String(Date.now()));
+    } catch (e) {}
+  }
+
+  function getLocalUpdatedAt() {
+    let ts = 0;
+    try {
+      const v = parseInt(localStorage.getItem(META_KEY) || "0", 10);
+      if (!isNaN(v)) ts = v;
+    } catch (e) {}
+    if (!ts) {
+      // 兼容旧数据：没有记录更新时间时，取最新一条蚁巢/日志的时间
+      nests.forEach(n => {
+        if (n.createdAt) ts = Math.max(ts, n.createdAt);
+        (n.logs || []).forEach(l => {
+          if (l.time) ts = Math.max(ts, l.time);
+        });
+      });
+    }
+    return ts;
+  }
+
+  function loadTheme() {
+    let theme = "black";
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved) theme = saved;
+    } catch (e) {}
+    applyTheme(theme);
+  }
+
+  function applyTheme(theme) {
+    if (theme === "black") {
+      document.documentElement.removeAttribute("data-theme");
+    } else {
+      document.documentElement.setAttribute("data-theme", theme);
+    }
+    document.querySelectorAll(".theme-dot").forEach(dot => {
+      dot.classList.toggle("active", dot.dataset.theme === theme);
+    });
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch (e) {}
+  }
+
+  document.getElementById("themeBar").addEventListener("click", function (e) {
+    const dot = e.target.closest(".theme-dot");
+    if (dot) applyTheme(dot.dataset.theme);
+  });
+
+  const newNestForm = document.getElementById("newNestForm");
+  const newNestSection = document.getElementById("newNestSection");
+
+  document.getElementById("showNewNestBtn").addEventListener("click", function () {
+    newNestForm.classList.remove("hidden");
+    newNestSection.classList.add("hidden");
+    document.getElementById("species").focus();
+  });
+
+  document.getElementById("cancelNestBtn").addEventListener("click", function () {
+    resetNestForm();
+    newNestForm.classList.add("hidden");
+    newNestSection.classList.remove("hidden");
+  });
+
+  document.getElementById("nestNote").addEventListener("input", function () {
+    document.getElementById("nestNoteCount").textContent = this.value.length;
+  });
+
+  function resetNestForm() {
+    document.getElementById("species").value = "";
+    document.getElementById("latin").value = "";
+    document.getElementById("nickname").value = "";
+    document.getElementById("queenCount").value = "1";
+    document.getElementById("workerCount").value = "0";
+    document.getElementById("nestStartDate").value = "";
+    document.getElementById("nestNote").value = "";
+    document.getElementById("nestNoteCount").textContent = "0";
+  }
+
+  document.getElementById("saveNestBtn").addEventListener("click", function () {
+    const species = document.getElementById("species").value.trim();
+    if (!species) {
+      alert("请填写物种");
+      return;
+    }
+
+    const queenCount = parseInt(document.getElementById("queenCount").value, 10) || 0;
+    const workerCount = parseInt(document.getElementById("workerCount").value, 10) || 0;
+
+    const startDate = validateStartDate(document.getElementById("nestStartDate").value);
+    if (startDate === null) return;
+
+    const nest = {
+      id: uid(),
+      species: species,
+      latin: document.getElementById("latin").value.trim(),
+      nickname: document.getElementById("nickname").value.trim(),
+      queenCount: queenCount,
+      workerCount: workerCount,
+      startDate: startDate,
+      note: document.getElementById("nestNote").value.trim(),
+      createdAt: Date.now(),
+      logs: [],
+      photos: [],
+      _collapsed: false
+    };
+
+    nests.unshift(nest);
+    save();
+    resetNestForm();
+    newNestForm.classList.add("hidden");
+    newNestSection.classList.remove("hidden");
+    render();
+  });
+
+  // ================= 图片处理 =================
+
+  function processImage(file) {
+    return new Promise((resolve, reject) => {
+      const name = (file.name || "").toLowerCase();
+      const type = (file.type || "").toLowerCase();
+      const isHeic = /\.(heic|heif)$/.test(name) || type.includes("heic") || type.includes("heif");
+
+      const finish = (source) => {
+        const img = new Image();
+        img.onload = function () {
+          try {
+            const MAX = 1200;
+            let w = img.naturalWidth || img.width;
+            let h = img.naturalHeight || img.height;
+            if (!w || !h) {
+              reject(new Error("图片尺寸无效"));
+              return;
+            }
+            if (w > MAX || h > MAX) {
+              const ratio = Math.min(MAX / w, MAX / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+            resolve(dataUrl);
+          } catch (err) {
+            reject(err);
+          }
+        };
+        img.onerror = function () {
+          reject(new Error("图片加载失败，可能格式不受支持"));
+        };
+        img.src = source;
+      };
+
+      if (isHeic) {
+        if (typeof window.heic2any === "undefined") {
+          const script = document.createElement("script");
+          script.src = "https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js";
+          script.onload = function () {
+            window.heic2any({ blob: file, toType: "image/jpeg", quality: 0.85 })
+              .then(function (result) {
+                const blob = Array.isArray(result) ? result[0] : result;
+                const url = URL.createObjectURL(blob);
+                finish(url);
+              })
+              .catch(function (err) {
+                reject(new Error("HEIC 转换失败：" + err.message));
+              });
+          };
+          script.onerror = function () {
+            reject(new Error("无法加载 HEIC 转换库，请检查网络"));
+          };
+          document.head.appendChild(script);
+        } else {
+          window.heic2any({ blob: file, toType: "image/jpeg", quality: 0.85 })
+            .then(function (result) {
+              const blob = Array.isArray(result) ? result[0] : result;
+              const url = URL.createObjectURL(blob);
+              finish(url);
+            })
+            .catch(function (err) {
+              reject(new Error("HEIC 转换失败：" + err.message));
+            });
+        }
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        finish(e.target.result);
+      };
+      reader.onerror = function () {
+        reject(new Error("文件读取失败"));
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // ================= 渲染 =================
+
+  const nestList = document.getElementById("nestList");
+
+  function renderPhotos(photos, nestId, logIndex) {
+    let html = `<div class="photo-section">`;
+    html += `<div class="photo-title">📷 照片 ${photos && photos.length ? "(" + photos.length + ")" : ""}</div>`;
+    html += `<div class="photo-grid">`;
+
+    if (photos && photos.length) {
+      photos.forEach((p, idx) => {
+        html += `
+          <div class="photo-thumb">
+            <img src="${p}" alt="照片" loading="lazy" data-full="${p}">
+            <button class="photo-del" data-nest="${nestId}" data-log="${logIndex === null ? "" : logIndex}" data-idx="${idx}" title="删除">×</button>
+          </div>`;
+      });
+    }
+
+    const dataLog = logIndex === null ? "" : logIndex;
+    html += `
+      <label class="photo-add" data-nest="${nestId}" data-log="${dataLog}">
+        <span class="photo-add-icon">＋</span>
+        <span>添加</span>
+        <input type="file" class="photo-input" accept=".heic,.heif,.bmp,.jpg,.jpeg,.png,image/*" multiple>
+      </label>
+    `;
+
+    html += `</div>`;
+    html += `<div class="photo-hint">支持 HEIC/HEIF、BMP、JPEG/JPG、PNG · 照片压缩后保存在本机浏览器 · 建议定期导出备份，存储空间有限</div>`;
+    html += `</div>`;
+    return html;
+  }
+
+  function render() {
+    if (nests.length === 0) {
+      nestList.innerHTML = `
+        <div class="empty">
+          <div class="empty-icon">🐜</div>
+          <div>还没有蚁巢记录</div>
+          <div style="margin-top:0.4rem;font-size:0.85rem;">点击上方按钮，创建你的第一窝蚂蚁</div>
+        </div>`;
+      return;
+    }
+
+    let html = "";
+    nests.forEach(nest => {
+      const title = nest.nickname ? nest.nickname : nest.species;
+      const sub = nest.nickname ? nest.species : "";
+      const collapsed = nest._collapsed ? " collapsed" : "";
+
+      html += `<div class="card${collapsed}" data-nest="${nest.id}">`;
+      html += `<div class="nest-header collapsible" data-id="${nest.id}">`;
+      html += `<div>`;
+      html += `<div class="nest-title">${escapeHtml(title)}</div>`;
+      if (sub) html += `<div class="nest-latin">${escapeHtml(sub)}</div>`;
+      if (nest.latin) html += `<div class="nest-latin">${escapeHtml(nest.latin)}</div>`;
+      html += `</div>`;
+      html += `<button class="btn btn-danger btn-sm delete-nest-btn" data-id="${nest.id}">删除</button>`;
+      html += `</div>`;
+
+      const days = calcDays(nest.startDate);
+
+      html += `<div class="nest-stats">`;
+      html += `<div class="stat"><span class="stat-num">${nest.queenCount}</span><span class="stat-label">蚁后</span></div>`;
+      html += `<div class="stat"><span class="stat-num">${nest.workerCount}</span><span class="stat-label">工蚁</span></div>`;
+      html += `<div class="stat" title="${nest.startDate ? `自 ${escapeHtml(nest.startDate)} 起饲养` : "尚未设置饲养开始日期"}"><span class="stat-num" data-days-start="${escapeHtml(nest.startDate || "")}">${days === null ? "—" : days}</span><span class="stat-label">饲养天数</span></div>`;
+      html += `</div>`;
+
+      if (nest.startDate) {
+        html += `<div class="nest-start-hint">📅 饲养开始于 ${escapeHtml(nest.startDate)} · 天数按当前日期实时计算</div>`;
+      }
+
+      if (nest.note) {
+        html += `<div class="nest-note">${escapeHtml(nest.note)}</div>`;
+      }
+
+      html += renderPhotos(nest.photos || [], nest.id, null);
+
+      if (nest.logs && nest.logs.length > 0) {
+        html += `<div class="log-list">`;
+        nest.logs.forEach((log, logIndex) => {
+          html += `<div class="log-item">`;
+          html += `<div class="log-time">${formatTime(log.time)}</div>`;
+          html += `<div class="log-body">`;
+          html += `<span>蚁后 <b>${log.queenCount}</b></span>`;
+          html += `<span>工蚁 <b>${log.workerCount}</b></span>`;
+          html += `</div>`;
+          if (log.note) {
+            html += `<div class="log-note">${escapeHtml(log.note)}</div>`;
+          }
+          if (log.photos && log.photos.length) {
+            html += renderPhotos(log.photos, nest.id, logIndex);
+          }
+          html += `</div>`;
+        });
+        html += `</div>`;
+      }
+
+      html += `<div class="nest-actions">`;
+      html += `<button class="btn btn-outline btn-sm add-log-btn" data-id="${nest.id}">＋ 添加日志</button>`;
+      html += `<button class="btn btn-outline btn-sm set-start-btn" data-id="${nest.id}">📅 ${nest.startDate ? "修改开始日期" : "设置开始日期"}</button>`;
+      html += `</div>`;
+
+      html += `
+        <div class="start-form hidden" data-start-form="${nest.id}">
+          <label>饲养开始日期 <span class="opt">选填，留空保存可清除，天数按当前日期实时计算</span></label>
+          <div class="start-form-row">
+            <input type="date" class="start-date-input" value="${escapeHtml(nest.startDate || "")}" max="${todayStr()}">
+            <button class="btn btn-sm save-start-btn" data-id="${nest.id}">保存</button>
+            <button class="btn btn-outline btn-sm cancel-start-btn" data-id="${nest.id}">取消</button>
+          </div>
+        </div>
+      `;
+
+      html += `
+        <div class="log-form hidden" data-log-form="${nest.id}" style="margin-top:1rem;border-top:1px dashed var(--border);padding-top:1rem;">
+          <div class="form-grid">
+            <div>
+              <label>蚁后数量</label>
+              <input type="number" class="log-queen" min="0" value="${nest.queenCount}">
+            </div>
+            <div>
+              <label>工蚁数量</label>
+              <input type="number" class="log-worker" min="0" value="${nest.workerCount}">
+            </div>
+            <div class="full">
+              <label>备注 <span class="opt">选填，不超过200字</span></label>
+              <textarea class="log-note-input" maxlength="200" placeholder="记录变化、观察、投喂等…"></textarea>
+            </div>
+            <div class="full">
+              <label>照片 <span class="opt">选填，可多选（HEIC/HEIF、BMP、JPEG/JPG、PNG）</span></label>
+              <input type="file" class="log-photo-input" accept=".heic,.heif,.bmp,.jpg,.jpeg,.png,image/*" multiple>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-sm save-log-btn" data-id="${nest.id}">保存日志</button>
+            <button class="btn btn-outline btn-sm cancel-log-btn" data-id="${nest.id}">取消</button>
+          </div>
+        </div>
+      `;
+
+      html += `</div>`;
+    });
+
+    nestList.innerHTML = html;
+  }
+
+  // ================= 事件 =================
+
+  nestList.addEventListener("click", function (e) {
+    const target = e.target;
+
+    if (target.tagName === "IMG" && target.dataset.full) {
+      openLightbox(target.dataset.full);
+      return;
+    }
+
+    const delPhoto = target.closest(".photo-del");
+    if (delPhoto) {
+      e.stopPropagation();
+      const nestId = delPhoto.dataset.nest;
+      const logIndexRaw = delPhoto.dataset.log;
+      const idx = parseInt(delPhoto.dataset.idx, 10);
+      const nest = nests.find(n => n.id === nestId);
+      if (!nest) return;
+
+      if (logIndexRaw === "" || logIndexRaw === undefined) {
+        if (nest.photos && nest.photos[idx] !== undefined) {
+          if (!confirm("确定删除这张照片吗？")) return;
+          nest.photos.splice(idx, 1);
+        }
+      } else {
+        const logIndex = parseInt(logIndexRaw, 10);
+        const log = nest.logs[logIndex];
+        if (log && log.photos && log.photos[idx] !== undefined) {
+          if (!confirm("确定删除这张照片吗？")) return;
+          log.photos.splice(idx, 1);
+        }
+      }
+      save();
+      render();
+      return;
+    }
+
+    const header = target.closest(".nest-header.collapsible");
+    if (header && !target.closest(".delete-nest-btn")) {
+      const id = header.dataset.id;
+      const nest = nests.find(n => n.id === id);
+      if (nest) {
+        nest._collapsed = !nest._collapsed;
+        save();
+        render();
+      }
+      return;
+    }
+
+    const delBtn = target.closest(".delete-nest-btn");
+    if (delBtn) {
+      const id = delBtn.dataset.id;
+      if (confirm("确定删除这窝蚂蚁及其所有日志吗？此操作不可恢复。")) {
+        nests = nests.filter(n => n.id !== id);
+        save();
+        render();
+      }
+      return;
+    }
+
+    const addBtn = target.closest(".add-log-btn");
+    if (addBtn) {
+      const id = addBtn.dataset.id;
+      const form = nestList.querySelector(`[data-log-form="${id}"]`);
+      if (form) form.classList.toggle("hidden");
+      return;
+    }
+
+    const setStartBtn = target.closest(".set-start-btn");
+    if (setStartBtn) {
+      const id = setStartBtn.dataset.id;
+      const form = nestList.querySelector(`[data-start-form="${id}"]`);
+      if (form) {
+        const willShow = form.classList.contains("hidden");
+        form.classList.toggle("hidden");
+        if (willShow) {
+          const input = form.querySelector(".start-date-input");
+          input.max = todayStr();
+          input.focus();
+        }
+      }
+      return;
+    }
+
+    const cancelStartBtn = target.closest(".cancel-start-btn");
+    if (cancelStartBtn) {
+      const id = cancelStartBtn.dataset.id;
+      const nest = nests.find(n => n.id === id);
+      const form = nestList.querySelector(`[data-start-form="${id}"]`);
+      if (form) {
+        form.querySelector(".start-date-input").value = nest ? (nest.startDate || "") : "";
+        form.classList.add("hidden");
+      }
+      return;
+    }
+
+    const saveStartBtn = target.closest(".save-start-btn");
+    if (saveStartBtn) {
+      const id = saveStartBtn.dataset.id;
+      const nest = nests.find(n => n.id === id);
+      if (!nest) return;
+      const form = nestList.querySelector(`[data-start-form="${id}"]`);
+      const input = form ? form.querySelector(".start-date-input") : null;
+      if (!input) return;
+      const startDate = validateStartDate(input.value);
+      if (startDate === null) return;
+      nest.startDate = startDate;
+      save();
+      render();
+      return;
+    }
+
+    const cancelBtn = target.closest(".cancel-log-btn");
+    if (cancelBtn) {
+      const id = cancelBtn.dataset.id;
+      const form = nestList.querySelector(`[data-log-form="${id}"]`);
+      if (form) {
+        form.classList.add("hidden");
+        form.querySelector(".log-note-input").value = "";
+        form.querySelector(".log-photo-input").value = "";
+      }
+      return;
+    }
+
+    const saveBtn = target.closest(".save-log-btn");
+    if (saveBtn) {
+      const id = saveBtn.dataset.id;
+      const nest = nests.find(n => n.id === id);
+      if (!nest) return;
+
+      const form = nestList.querySelector(`[data-log-form="${id}"]`);
+      const queenCount = parseInt(form.querySelector(".log-queen").value, 10) || 0;
+      const workerCount = parseInt(form.querySelector(".log-worker").value, 10) || 0;
+      const note = form.querySelector(".log-note-input").value.trim();
+      const photoInput = form.querySelector(".log-photo-input");
+
+      const addLog = (photos) => {
+        if (!nest.logs) nest.logs = [];
+        nest.logs.unshift({
+          time: Date.now(),
+          queenCount: queenCount,
+          workerCount: workerCount,
+          note: note,
+          photos: photos || []
+        });
+        nest.queenCount = queenCount;
+        nest.workerCount = workerCount;
+        save();
+        render();
+      };
+
+      if (photoInput && photoInput.files && photoInput.files.length) {
+        const files = Array.from(photoInput.files);
+        const results = [];
+        let idx = 0;
+        const next = () => {
+          if (idx >= files.length) {
+            addLog(results);
+            return;
+          }
+          processImage(files[idx])
+            .then(dataUrl => {
+              results.push(dataUrl);
+              idx++;
+              next();
+            })
+            .catch(err => {
+              alert("处理照片失败：" + err.message);
+              idx++;
+              next();
+            });
+        };
+        next();
+      } else {
+        addLog([]);
+      }
+      return;
+    }
+  });
+
+  nestList.addEventListener("change", function (e) {
+    const input = e.target;
+    if (!input.classList || !input.classList.contains("photo-input")) return;
+
+    const label = input.closest(".photo-add");
+    if (!label) return;
+    const nestId = label.dataset.nest;
+    const logIndexRaw = label.dataset.log;
+    const nest = nests.find(n => n.id === nestId);
+    if (!nest) return;
+
+    const files = input.files ? Array.from(input.files) : [];
+    if (!files.length) return;
+
+    const results = [];
+    let idx = 0;
+
+    const done = () => {
+      if (results.length) {
+        if (logIndexRaw === "" || logIndexRaw === undefined) {
+          if (!nest.photos) nest.photos = [];
+          nest.photos.push(...results);
+        } else {
+          const logIndex = parseInt(logIndexRaw, 10);
+          const log = nest.logs[logIndex];
+          if (log) {
+            if (!log.photos) log.photos = [];
+            log.photos.push(...results);
+          }
+        }
+        save();
+        render();
+      }
+      input.value = "";
+    };
+
+    const next = () => {
+      if (idx >= files.length) {
+        done();
+        return;
+      }
+      processImage(files[idx])
+        .then(dataUrl => {
+          results.push(dataUrl);
+          idx++;
+          next();
+        })
+        .catch(err => {
+          alert("处理照片失败：" + err.message);
+          idx++;
+          next();
+        });
+    };
+    next();
+  });
+
+  function openLightbox(src) {
+    const box = document.createElement("div");
+    box.className = "lightbox";
+    box.innerHTML = `<button class="lightbox-close" title="关闭">×</button><img src="${src}" alt="预览">`;
+    box.addEventListener("click", function (e) {
+      if (e.target === box || e.target.classList.contains("lightbox-close")) {
+        document.body.removeChild(box);
+      }
+    });
+    document.addEventListener("keydown", function esc(e) {
+      if (e.key === "Escape") {
+        if (document.body.contains(box)) document.body.removeChild(box);
+        document.removeEventListener("keydown", esc);
+      }
+    });
+    document.body.appendChild(box);
+  }
+
+  // ================= 本地文件保存 =================
+
+  function pad2(n) { return String(n).padStart(2, "0"); }
+
+  function clockStr(ts) {
+    const d = new Date(ts);
+    return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+  }
+
+  function suggestedFileName() {
+    const d = new Date();
+    return `蚂蚁日志_${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}.json`;
+  }
+
+  function buildData() {
+    const now = Date.now();
+    return { version: 1, exportedAt: now, savedAt: now, nests: nests };
+  }
+
+  function downloadJSON() {
+    const blob = new Blob([JSON.stringify(buildData(), null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = suggestedFileName();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  // ---- IndexedDB：记住上次绑定的本地文件，刷新/重开后方便恢复 ----
+  function idbOpen() {
+    return new Promise((resolve, reject) => {
+      if (!("indexedDB" in window)) {
+        reject(new Error("IndexedDB 不可用"));
+        return;
+      }
+      const req = indexedDB.open("ant_log_files", 1);
+      req.onupgradeneeded = function () {
+        if (!req.result.objectStoreNames.contains("handles")) {
+          req.result.createObjectStore("handles");
+        }
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+
+  async function idbSetHandle(handle) {
+    try {
+      const db = await idbOpen();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction("handles", "readwrite");
+        tx.objectStore("handles").put(handle, "lastFile");
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    } catch (e) {
+      console.warn("记录本地文件失败", e);
+    }
+  }
+
+  async function idbGetHandle() {
+    try {
+      const db = await idbOpen();
+      const handle = await new Promise((resolve, reject) => {
+        const tx = db.transaction("handles", "readonly");
+        const req = tx.objectStore("handles").get("lastFile");
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+      db.close();
+      return handle || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function idbClearHandle() {
+    try {
+      const db = await idbOpen();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction("handles", "readwrite");
+        tx.objectStore("handles").delete("lastFile");
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    } catch (e) {}
+  }
+
+  function updateLocalUI(note, isError) {
+    const statusEl = document.getElementById("localSaveStatus");
+    const unbindBtn = document.getElementById("unbindLocalBtn");
+    const restoreBtn = document.getElementById("restoreLocalBtn");
+    const saveBtn = document.getElementById("saveLocalBtn");
+    if (!statusEl) return;
+
+    if (unbindBtn) unbindBtn.classList.toggle("hidden", !localFileHandle);
+    if (restoreBtn && localFileHandle) restoreBtn.classList.add("hidden");
+    if (saveBtn) saveBtn.textContent = localFileHandle ? "💾 立即同步到本地文件" : "💾 保存至本地文件";
+
+    if (!localFileHandle) {
+      statusEl.textContent = supportsLocalFile
+        ? "未绑定本地文件"
+        : "当前浏览器不支持直接写入本地文件，点击按钮会改为下载备份文件（自动同步请使用 Chrome / Edge）";
+      return;
+    }
+
+    let html = `已绑定本地文件：<b>${escapeHtml(localFileHandle.name)}</b>`;
+    if (localLastSync) html += ` · 最近同步 ${clockStr(localLastSync)}`;
+    if (note) html += ` · <span class="${isError ? "local-error" : ""}">${escapeHtml(note)}</span>`;
+    statusEl.innerHTML = html;
+  }
+
+  function writeLocalFile() {
+    if (!localFileHandle) return Promise.resolve(false);
+    const handle = localFileHandle;
+    const content = JSON.stringify(buildData(), null, 2);
+
+    localWriteChain = localWriteChain.then(async () => {
+      try {
+        if (typeof handle.queryPermission === "function") {
+          let perm = await handle.queryPermission({ mode: "readwrite" });
+          if (perm !== "granted" && typeof handle.requestPermission === "function") {
+            perm = await handle.requestPermission({ mode: "readwrite" });
+          }
+          if (perm !== "granted") throw new Error("没有该文件的写入权限");
+        }
+        const writable = await handle.createWritable();
+        await writable.write(content);
+        await writable.close();
+        if (localFileHandle === handle) {
+          localLastSync = Date.now();
+          updateLocalUI();
+        }
+        return true;
+      } catch (err) {
+        console.warn("写入本地文件失败", err);
+        if (localFileHandle === handle) {
+          updateLocalUI("写入失败：" + (err && err.message ? err.message : "未知错误"), true);
+        }
+        return false;
+      }
+    });
+    return localWriteChain;
+  }
+
+  async function bindLocalFile(handle) {
+    // 先看看文件里是否已有数据，避免用较旧的浏览器数据覆盖较新的本地备份
+    let fileData = null;
+    try {
+      const file = await handle.getFile();
+      const text = (await file.text()).trim();
+      if (text) {
+        const parsed = JSON.parse(text);
+        if (parsed && Array.isArray(parsed.nests)) fileData = parsed;
+      }
+    } catch (e) {
+      fileData = null; // 新建的空文件，或不是本应用导出的 JSON，按空文件处理
+    }
+
+    const localTime = getLocalUpdatedAt();
+    const fileTime = fileData ? (fileData.savedAt || fileData.exportedAt || 0) : 0;
+    const fileHasNests = !!(fileData && fileData.nests.length > 0);
+
+    localFileHandle = handle;
+    localLastSync = 0;
+
+    if (fileHasNests && (nests.length === 0 || fileTime > localTime)) {
+      // 本地文件中的数据更新（或浏览器里已没有数据）：从本地文件恢复
+      nests = fileData.nests;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nests));
+        markUpdated();
+      } catch (e) {
+        console.warn("写入浏览器存储失败", e);
+      }
+      render();
+      updateLocalUI("已从本地文件读取并恢复数据");
+    } else {
+      await writeLocalFile();
+    }
+    await idbSetHandle(handle);
+  }
+
+  async function showRestoreBtnIfAny() {
+    const btn = document.getElementById("restoreLocalBtn");
+    if (!btn) return;
+    if (!supportsLocalFile || localFileHandle) {
+      btn.classList.add("hidden");
+      return;
+    }
+    const handle = await idbGetHandle();
+    btn.classList.toggle("hidden", !handle);
+  }
+
+  async function initLocalFile() {
+    updateLocalUI();
+    if (!supportsLocalFile) return;
+    const handle = await idbGetHandle();
+    if (!handle) return;
+    let perm = "prompt";
+    try {
+      perm = typeof handle.queryPermission === "function"
+        ? await handle.queryPermission({ mode: "readwrite" })
+        : "granted";
+    } catch (e) {
+      perm = "prompt";
+    }
+    if (perm === "granted") {
+      // 权限仍然有效（例如刷新页面）：自动重新绑定
+      await bindLocalFile(handle);
+    } else {
+      const btn = document.getElementById("restoreLocalBtn");
+      if (btn) btn.classList.remove("hidden");
+    }
+  }
+
+  document.getElementById("saveLocalBtn").addEventListener("click", async function () {
+    if (!supportsLocalFile) {
+      downloadJSON();
+      alert("当前浏览器不支持直接写入本地文件，已为你下载备份文件。\n如需“修改后自动写入本地文件”，请使用 Chrome 或 Edge 打开本页面。");
+      return;
+    }
+    if (localFileHandle) {
+      const ok = await writeLocalFile();
+      if (ok) updateLocalUI("已手动同步");
+      return;
+    }
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: suggestedFileName(),
+        types: [{
+          description: "蚂蚁日志数据（JSON）",
+          accept: { "application/json": [".json"] }
+        }]
+      });
+      await bindLocalFile(handle);
+      document.getElementById("restoreLocalBtn").classList.add("hidden");
+    } catch (err) {
+      if (err && err.name === "AbortError") return; // 用户取消选择
+      console.warn("选择本地文件失败", err);
+      alert("无法保存到本地文件：" + (err && err.message ? err.message : "未知错误"));
+    }
+  });
+
+  document.getElementById("restoreLocalBtn").addEventListener("click", async function () {
+    const handle = await idbGetHandle();
+    if (!handle) {
+      this.classList.add("hidden");
+      return;
+    }
+    try {
+      let perm = typeof handle.queryPermission === "function"
+        ? await handle.queryPermission({ mode: "readwrite" })
+        : "granted";
+      if (perm !== "granted" && typeof handle.requestPermission === "function") {
+        perm = await handle.requestPermission({ mode: "readwrite" });
+      }
+      if (perm !== "granted") {
+        alert("没有获得该本地文件的写入权限，已取消恢复。");
+        return;
+      }
+      await bindLocalFile(handle);
+      this.classList.add("hidden");
+    } catch (err) {
+      console.warn("恢复本地文件失败", err);
+      alert("恢复本地文件失败：" + (err && err.message ? err.message : "未知错误"));
+    }
+  });
+
+  document.getElementById("unbindLocalBtn").addEventListener("click", async function () {
+    if (!localFileHandle) return;
+    if (!confirm(`确定断开本地文件「${localFileHandle.name}」的自动同步吗？\n断开不会删除该文件，数据仍保存在浏览器中。`)) return;
+    localFileHandle = null;
+    localLastSync = 0;
+    localWriteChain = Promise.resolve();
+    await idbClearHandle();
+    updateLocalUI();
+    await showRestoreBtnIfAny();
+  });
+
+  document.getElementById("exportBtn").addEventListener("click", downloadJSON);
+
+  document.getElementById("importBtn").addEventListener("click", function () {
+    document.getElementById("importFile").click();
+  });
+
+  document.getElementById("importFile").addEventListener("change", function (e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function (ev) {
+      try {
+        const data = JSON.parse(ev.target.result);
+        if (!data || !Array.isArray(data.nests)) {
+          alert("文件格式不正确");
+          return;
+        }
+        if (!confirm("导入将覆盖当前所有数据，确定继续吗？" + (localFileHandle ? `\n（本地文件「${localFileHandle.name}」也会被同步更新）` : ""))) return;
+        nests = data.nests;
+        save();
+        render();
+        alert("导入成功");
+      } catch (err) {
+        alert("文件解析失败，请确认是本页面导出的 JSON 文件");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  });
+
+  document.getElementById("clearBtn").addEventListener("click", function () {
+    if (!confirm("确定清空所有蚁巢和日志吗？此操作不可恢复。")) return;
+    if (!confirm("再次确认：真的要清空全部数据吗？" + (localFileHandle ? `\n（本地文件「${localFileHandle.name}」也会被同步清空）` : ""))) return;
+    nests = [];
+    save();
+    render();
+  });
+
+  // ================= 内嵌小游戏（iframe 隔离，独立运行/独立存档） =================
+  let gameModal = null;
+
+  function openGame() {
+    if (gameModal) return;
+    let gameHTML = "";
+    try {
+      gameHTML = JSON.parse(document.getElementById("gameSource").textContent);
+    } catch (e) {
+      console.warn("读取游戏源码失败", e);
+      alert("游戏资源读取失败");
+      return;
+    }
+
+    const modal = document.createElement("div");
+    modal.className = "game-modal";
+    modal.innerHTML = `
+      <div class="game-modal-bar">
+        <span class="game-modal-title">🎮 蚁巢 · 津岛铺道蚁<span class="game-modal-sub">按现实历期发育的养蚁小游戏</span></span>
+        <div class="game-modal-actions">
+          <button class="btn btn-outline btn-sm" id="gameFullscreenBtn">⛶ 全屏</button>
+          <button class="btn btn-sm" id="gameCloseBtn">✕ 关闭游戏</button>
+        </div>
+      </div>
+      <iframe class="game-frame" id="gameFrame" title="蚁巢 · 津岛铺道蚁 小游戏" allow="autoplay; fullscreen; gamepad"></iframe>
+    `;
+    document.body.appendChild(modal);
+    document.body.style.overflow = "hidden";
+    modal.querySelector("#gameFrame").srcdoc = gameHTML;
+    gameModal = modal;
+
+    modal.querySelector("#gameCloseBtn").addEventListener("click", closeGame);
+    modal.querySelector("#gameFullscreenBtn").addEventListener("click", function () {
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(function () {});
+      } else if (modal.requestFullscreen) {
+        modal.requestFullscreen().catch(function () {});
+      } else {
+        alert("当前浏览器不支持全屏");
+      }
+    });
+  }
+
+  function closeGame() {
+    if (!gameModal) return;
+    const modal = gameModal;
+    gameModal = null;
+    const frame = modal.querySelector("#gameFrame");
+    if (frame) frame.srcdoc = "<!DOCTYPE html><meta charset='utf-8'><title>closed</title>";
+    document.body.style.overflow = "";
+    if (document.fullscreenElement && document.exitFullscreen) {
+      try { document.exitFullscreen(); } catch (e) {}
+    }
+    setTimeout(function () {
+      if (modal.parentNode) modal.parentNode.removeChild(modal);
+    }, 80);
+  }
+
+  document.getElementById("openGameBtn").addEventListener("click", openGame);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && gameModal) closeGame();
+  });
+
+  // ================= 实时刷新饲养天数 =================
+  // 每 30 秒按现实时间重算一次（跨天后自动 +1），页面重新可见时也立即刷新
+  setInterval(refreshDayCounts, 30000);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) refreshDayCounts();
+  });
+
+  load();
+  loadTheme();
+  render();
+  refreshDayCounts();
+  initLocalFile();
+
+})();
+</script>
+</body>
+</html>
